@@ -1,0 +1,4 @@
+{"info":{"name":"Dizi A","cover":"http://p/a.jpg","plot":"Özet","genre":"Dram","releaseDate":"2020-01-01","rating":7.5},
+ "episodes":{"1":[{"id":"9001","episode_num":1,"title":"Dizi A - S01E01","container_extension":"mkv","info":{"duration":"00:45:00","plot":"B1"},"season":1},
+                  {"id":9002,"episode_num":"2","title":"Dizi A - S01E02","container_extension":"mkv","info":[],"season":"1"}],
+             "2":[{"id":"9101","episode_num":1,"title":"Dizi A - S02E01","container_extension":"mp4","info":{},"season":2}]}}
