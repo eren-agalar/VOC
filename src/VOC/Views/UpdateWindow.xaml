@@ -1,0 +1,60 @@
+<ui:FluentWindow x:Class="VOC.Views.UpdateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="VOC" Width="560" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" ExtendsContentIntoTitleBar="True"
+        WindowBackdropType="Mica" WindowCornerPreference="Round"
+        Icon="pack://application:,,,/Assets/voc.ico"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+    <StackPanel>
+        <ui:TitleBar x:Name="TitleBar" Title="VOC" ShowMaximize="False" ShowMinimize="False" />
+
+        <StackPanel Margin="36,8,36,32">
+            <!-- Başlık -->
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
+                <Image Source="pack://application:,,,/Assets/voc.png" Width="64" Height="64" />
+                <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="Heading" FontSize="22" FontWeight="SemiBold" Text="VOC açılıyor" />
+                    <TextBlock x:Name="SubHeading" Opacity="0.7" Margin="0,2,0,0" Text="Güncellemeler denetleniyor…" TextWrapping="Wrap" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Denetleniyor -->
+            <StackPanel x:Name="CheckingPanel" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,4">
+                <ui:ProgressRing IsIndeterminate="True" Width="28" Height="28" />
+            </StackPanel>
+
+            <!-- Güncelleme -->
+            <StackPanel x:Name="UpdatePanel" Visibility="Collapsed">
+                <Border CornerRadius="8" Padding="14,10" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="Bu sürümde neler var" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <ScrollViewer MaxHeight="150" VerticalScrollBarVisibility="Auto">
+                            <TextBlock x:Name="NotesText" TextWrapping="Wrap" Opacity="0.85" />
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+                <DockPanel Margin="0,0,0,6">
+                    <TextBlock x:Name="PercentText" DockPanel.Dock="Right" FontWeight="SemiBold" Foreground="{StaticResource VocAccent}" />
+                    <TextBlock x:Name="StatusText" Text="İndiriliyor…" />
+                </DockPanel>
+                <ProgressBar x:Name="Progress" Height="8" Minimum="0" Maximum="1" />
+                <TextBlock Text="VOC'u kullanmaya devam etmek için bu güncelleme gereklidir. Kurulum bitince program kendiliğinden yeniden açılır."
+                           FontSize="12" Opacity="0.6" TextWrapping="Wrap" Margin="0,12,0,0" />
+            </StackPanel>
+
+            <!-- Hata -->
+            <StackPanel x:Name="ErrorPanel" Visibility="Collapsed" Margin="0,4,0,0">
+                <Border CornerRadius="8" Padding="12,10" Background="#33EC4899">
+                    <TextBlock x:Name="ErrorText" TextWrapping="Wrap" />
+                </Border>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                    <ui:Button Content="Tekrar dene" Appearance="Primary" Icon="{ui:SymbolIcon ArrowSync24}" Click="Retry_Click" />
+                    <ui:Button Content="Çıkış" Margin="8,0,0,0" Click="Exit_Click" />
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</ui:FluentWindow>

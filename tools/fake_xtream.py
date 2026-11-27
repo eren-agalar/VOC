@@ -11,6 +11,7 @@ import os
 import sys
 import time
 import mimetypes
+import hashlib
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -30,6 +31,16 @@ VOD_GENRES = sorted({m[1] for m in CONTENT["movies"]})
 SERIES_GENRES = sorted({m[1] for m in CONTENT["series"]})
 VOD_CATS = [(str(10 + i), g) for i, g in enumerate(VOD_GENRES)]
 SERIES_CATS = [(str(30 + i), g) for i, g in enumerate(SERIES_GENRES)]
+
+
+# Güncelleme testi: FAKE_RELEASE_FILE ortam değişkeni verilirse sahte bir "en son sürüm" yayınlanır.
+RELEASE_FILE = os.environ.get("FAKE_RELEASE_FILE")
+RELEASE_TAG = os.environ.get("FAKE_RELEASE_TAG", "v9.9.9")
+RELEASE_SHA = None
+SLOW = float(os.environ.get("FAKE_SLOW", "0"))
+if RELEASE_FILE:
+    with open(RELEASE_FILE, "rb") as fh:
+        RELEASE_SHA = hashlib.sha256(fh.read()).hexdigest()
 
 
 def asset(name):
@@ -122,6 +133,15 @@ class H(BaseHTTPRequestHandler):
                     {"title": b64(progs[i]), "description": b64(progs[i] + " açıklaması"),
                      "start_timestamp": str(now + i * 1800), "stop_timestamp": str(now + (i + 1) * 1800)} for i in range(4)]})
             return self.send_json([])
+        if u.path.endswith("/releases/latest") and RELEASE_FILE:
+            name = f"VOC-Setup-{RELEASE_TAG.lstrip('v')}.exe"
+            return self.send_json({"tag_name": RELEASE_TAG, "draft": False, "prerelease": False,
+                                   "body": chr(10).join(["## Yenilikler", "- Yeni güncelleme ekranı", "- Hata düzeltmeleri"]),
+                                   "assets": [{"name": name, "size": os.path.getsize(RELEASE_FILE),
+                                               "digest": f"sha256:{RELEASE_SHA}",
+                                               "browser_download_url": f"{BASE}/dl/{name}"}]})
+        if u.path.startswith("/dl/") and RELEASE_FILE:
+            return self.send_file(RELEASE_FILE)
         if u.path.startswith("/assets/"):
             name = os.path.basename(u.path)
             path = os.path.join(ASSETS, name)
@@ -163,6 +183,8 @@ class H(BaseHTTPRequestHandler):
                         break
                     self.wfile.write(chunk)
                     left -= len(chunk)
+                    if SLOW and path == RELEASE_FILE:
+                        time.sleep(SLOW)
             except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError):
                 pass
 

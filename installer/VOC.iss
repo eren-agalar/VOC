@@ -3,7 +3,7 @@
 
 #define AppName "VOC"
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.0.1"
 #endif
 #define AppExe "VOC.exe"
 #define SourceDir "..\dist\VOC-sc"
@@ -88,3 +88,11 @@ Root: HKA; Subkey: "Software\Classes\VOC.Media\shell\open\command"; ValueType: s
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; Uygulama içinden başlatılan sessiz güncellemeden sonra VOC yeniden açılır
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsAutoUpdate
+
+[Code]
+function IsAutoUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;

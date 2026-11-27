@@ -45,32 +45,132 @@ public partial class App : Application
             Shutdown();
             return;
         }
-        var window = Services.GetRequiredService<MainWindow>();
-        if (!devRun) SingleInstance.Listen(args =>
-        {
-            window.OpenStartupArgs(args);
-            if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
-            window.Activate();
-        });
         var theme = DevSnapshot.ThemeName switch
         {
             "Light" => AppTheme.Light,
             "Dark" => AppTheme.Dark,
             _ => settings.Current.Interface.Theme,
         };
+        // Güncelleme ekranı ana pencereden önce açılabileceği için uygulama, pencere kapanınca kendiliğinden kapanmasın.
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        Theme.Apply(theme);
+        _ = StartAsync(e.Args, theme, settings, devRun);
+    }
+
+    private bool _mainShown;
+    private System.Windows.Threading.DispatcherTimer? _updateTimer;
+    private bool _updating;
+
+    /// <summary>Güncellemeler açık mı? Geliştirme çalıştırmalarında ve VOC_NO_UPDATE ile kapalıdır.</summary>
+    private static bool UpdatesEnabled(bool devRun)
+    {
+#if DEBUG
+        // Geliştirme derlemesinde yalnız açıkça istenirse (sahte sunucuyla test).
+        return Environment.GetEnvironmentVariable("VOC_UPDATE_TEST") == "1";
+#else
+        return !devRun && Environment.GetEnvironmentVariable("VOC_NO_UPDATE") is not { Length: > 0 };
+#endif
+    }
+
+    private static UpdateService CreateUpdateService()
+    {
+        // Büyük kurulum dosyası için ayrı istemci: genel istemcinin zaman aşımı indirmeyi keserdi.
+        var http = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = System.Net.DecompressionMethods.All })
+        {
+            Timeout = System.Threading.Timeout.InfiniteTimeSpan,
+        };
+        var api = "https://api.github.com";
+#if DEBUG
+        if (Environment.GetEnvironmentVariable("VOC_UPDATE_API") is { Length: > 0 } testApi) api = testApi;
+#endif
+        return new UpdateService(http, "eren-agalar/VOC", api);
+    }
+
+    private static Version CurrentVersion => typeof(App).Assembly.GetName().Version ?? new Version(0, 0, 0);
+
+    /// <summary>Yeni sürüm denetimi; ağ hatasında null (çevrimdışı kullanıma izin verilir).</summary>
+    private static async Task<UpdateInfo?> TryCheckAsync(UpdateService svc, TimeSpan timeout)
+    {
+        using var cts = new CancellationTokenSource(timeout);
+        try { return await svc.CheckAsync(CurrentVersion, cts.Token); }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
+    private async Task StartAsync(string[] args, AppTheme theme, SettingsService settings, bool devRun)
+    {
+        if (UpdatesEnabled(devRun))
+        {
+            var svc = CreateUpdateService();
+            var splash = new Views.UpdateWindow(svc);
+            splash.ShowChecking();
+            splash.Show();
+            var info = await TryCheckAsync(svc, TimeSpan.FromSeconds(6));
+            if (info != null)
+            {
+                _updating = true;
+                splash.StartUpdate(info); // zorunlu: ana pencere hiç açılmaz
+                return;
+            }
+            splash.Close();
+            StartPeriodicChecks(svc);
+        }
+        ShowMain(args, theme, settings);
+    }
+
+    private void ShowMain(string[] args, AppTheme theme, SettingsService settings)
+    {
+        var window = Services.GetRequiredService<MainWindow>();
+        if (!(DevSnapshot.Enabled || Environment.GetEnvironmentVariable("VOC_TOPMOST") == "1")) SingleInstance.Listen(a =>
+        {
+            if (_updating) return;
+            window.OpenStartupArgs(a);
+            if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+            window.Activate();
+        });
         Theme.Apply(theme, window);
         settings.Changed += () => Theme.Apply(settings.Current.Interface.Theme, window);
         MainWindow = window;
+        ShutdownMode = ShutdownMode.OnMainWindowClose;
+        _mainShown = true;
         if (Environment.GetEnvironmentVariable("VOC_TOPMOST") == "1") window.Topmost = true;
         window.Show();
-        window.OpenStartupArgs(e.Args);
+        window.OpenStartupArgs(args);
         if (DevSnapshot.Enabled) DevSnapshot.Schedule(window);
         else _ = DevSnapshot.RunStepsAsync(window);
     }
 
+    /// <summary>Program açık kaldıkça yeni sürüm yayınlanırsa da güncelleme zorunlu tutulur.</summary>
+    private void StartPeriodicChecks(UpdateService svc)
+    {
+        var interval = TimeSpan.FromHours(3);
+#if DEBUG
+        if (double.TryParse(Environment.GetEnvironmentVariable("VOC_UPDATE_INTERVAL_SEC"), out var sec)) interval = TimeSpan.FromSeconds(sec);
+#endif
+        _updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = interval };
+        _updateTimer.Tick += async (_, _) =>
+        {
+            if (_updating) return;
+            var info = await TryCheckAsync(svc, TimeSpan.FromSeconds(15));
+            if (info == null || _updating) return;
+            _updating = true;
+            _updateTimer.Stop();
+            Services.GetRequiredService<PlayerService>().Stop();
+            var main = MainWindow;
+            if (main is MainWindow mw && mw.IsFullscreen) mw.SetFullscreen(false);
+            if (main != null) main.IsEnabled = false;
+            var win = new Views.UpdateWindow(svc) { Owner = main, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            win.Show();
+            win.StartUpdate(info);
+        };
+        _updateTimer.Start();
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
-        if (Services != null && MainWindow != null)
+        if (Services != null && _mainShown)
         {
             Services.GetRequiredService<PlayerService>().Dispose();
             Services.GetRequiredService<LibraryStore>().Save();

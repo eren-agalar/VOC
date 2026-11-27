@@ -81,6 +81,8 @@
 2. Çalıştır ve adımları izle. .NET çalışma zamanı kurulumun içindedir, ayrıca bir şey kurman gerekmez.
 3. İstersen kurulumda VOC'u video ve müzik dosyalarının **"Birlikte aç"** listesine ekle (varsayılan oynatıcın değişmez).
 
+VOC her açılışta (ve açık kaldıkça 3 saatte bir) yeni sürüm olup olmadığına bakar. Yeni sürüm yayınlandığında güncelleme ekranı açılır, kurulum dosyası indirilip SHA-256 ile doğrulanır, kurulur ve VOC kendiliğinden yeniden başlar. Güncelleme zorunludur; internet yoksa VOC normal açılır.
+
 > [!NOTE]
 > Kurulum dosyası dijital olarak imzalı olmadığından Windows SmartScreen ilk açılışta uyarı gösterebilir. **Ek bilgi → Yine de çalıştır** ile devam edebilirsin.
 
@@ -106,6 +108,7 @@
 - Hız (0.25× – 4×), en-boy oranı, %200'e kadar ses yükseltme
 - Tam ekran, kendiliğinden gizlenen kontroller, kaldığı yerden devam
 - Tek pencere modu: dosyaya çift tıklayınca açık VOC'ta oynar
+- Otomatik güncelleme: GitHub'da yeni sürüm çıkınca indirir, doğrular ve kurar
 </details>
 
 <details>
@@ -166,7 +169,7 @@ dotnet test tests/VOC.Tests
 Kurulum dosyası (`dist\VOC-Setup-<sürüm>.exe`, .NET çalışma zamanı dahil):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File installer/build-installer.ps1 -Version 1.0.0
+powershell -ExecutionPolicy Bypass -File installer/build-installer.ps1 -Version 1.0.1
 ```
 </details>
 

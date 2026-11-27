@@ -1,6 +1,6 @@
 ﻿# VOC kurulum dosyasını üretir: dist\VOC-Setup-<sürüm>.exe
 # Kullanım: powershell -ExecutionPolicy Bypass -File installer\build-installer.ps1 [-Version 1.0.0]
-param([string]$Version = "1.0.0")
+param([string]$Version = "1.0.1")
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $root "dist\VOC-sc"
