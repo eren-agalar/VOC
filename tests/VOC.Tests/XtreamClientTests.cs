@@ -148,7 +148,7 @@ public class XtreamClientTests
         Assert.Equal("live:101", m.Id);
         Assert.Equal("Ulusal", m.Group);
         Assert.Equal(MediaKind.Live, m.Kind);
-        Assert.Equal("http://srv.example.com:8080/live/u/p/101.m3u8", m.Url);
+        Assert.Equal("http://srv.example.com:8080/live/u/p/101.m3u8", c.ResolveUrl(m, LiveFormat.Hls));
         Assert.Equal(101, m.XtreamId);
     }
 }

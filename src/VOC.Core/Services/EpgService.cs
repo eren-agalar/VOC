@@ -7,6 +7,9 @@ namespace VOC.Core.Services;
 public sealed class EpgService
 {
     private static readonly TimeSpan XtreamCacheTtl = TimeSpan.FromMinutes(10);
+    /// <summary>Sağlayıcıyı yormamak için aynı anda en fazla bu kadar EPG isteği.</summary>
+    public const int MaxConcurrentRequests = 4;
+    private readonly SemaphoreSlim _gate = new(MaxConcurrentRequests);
     private Dictionary<string, List<EpgEntry>> _xmltv = new();
     private readonly ConcurrentDictionary<int, (DateTimeOffset At, IReadOnlyList<EpgEntry> List)> _xtreamCache = new();
     private XtreamClient? _xtream;
@@ -42,9 +45,22 @@ public sealed class EpgService
         {
             if (!_xtreamCache.TryGetValue(id, out var c) || now - c.At > XtreamCacheTtl)
             {
-                try { c = (now, await _xtream.GetShortEpgAsync(id, ct).ConfigureAwait(false)); }
-                catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
-                { c = (now, []); }
+                await _gate.WaitAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    // Bekleme sırasında başka bir istek aynı kanalı yüklemiş olabilir.
+                    if (_xtreamCache.TryGetValue(id, out var fresh) && now - fresh.At <= XtreamCacheTtl) c = fresh;
+                    else c = (now, await _xtream.GetShortEpgAsync(id, ct).ConfigureAwait(false));
+                }
+                catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+                {
+                    // EPG isteğe bağlıdır: hiçbir hata kanal listesini ya da uygulamayı etkilememeli.
+                    c = (now, []);
+                }
+                finally
+                {
+                    _gate.Release();
+                }
                 _xtreamCache[id] = c;
             }
             return NowNext(c.List, now);

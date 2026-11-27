@@ -27,7 +27,8 @@ public sealed class CatalogService
     public async Task<Catalog> LoadAsync(PlaylistProfile p, bool forceRefresh, CancellationToken ct)
     {
         var path = CachePath(p.Id);
-        var cached = JsonFile.Read<Catalog>(path);
+        // Büyük katalog (on binlerce kayıt) UI thread'ini dondurmasın diye arka planda okunur.
+        var cached = await Task.Run(() => JsonFile.Read<Catalog>(path), ct).ConfigureAwait(false);
         var maxAge = TimeSpan.FromHours(Math.Max(1, _settings.Current.Network.RefreshHours));
         if (!forceRefresh && cached != null && _clock() - cached.FetchedAt < maxAge)
             return cached;
@@ -70,7 +71,7 @@ public sealed class CatalogService
             r = await Task.Run(() =>
             {
                 using var reader = new StreamReader(url, Encoding.UTF8, true);
-                return M3uParser.Parse(reader);
+                return M3uParser.Parse(reader, Path.GetDirectoryName(Path.GetFullPath(url)));
             }, ct).ConfigureAwait(false);
         }
         var c = new Catalog { EpgUrl = r.EpgUrl };

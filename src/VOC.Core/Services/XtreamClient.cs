@@ -183,12 +183,25 @@ public sealed class XtreamClient
 
     private static string? NullIfEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s;
 
+    /// <summary>
+    /// Oynatılabilir adres. Xtream öğelerinde adres kimlik bilgisi içerdiği için diske yazılmaz;
+    /// oynatma anında güncel kullanıcı adı/şifreyle burada üretilir. Diğer öğelerde kayıtlı adres döner.
+    /// </summary>
+    public string ResolveUrl(MediaItem item, LiveFormat f)
+    {
+        if (item.XtreamId is not int id) return item.Url;
+        if (item.Id.StartsWith("live:", StringComparison.Ordinal)) return LiveUrl(id, f);
+        if (item.Id.StartsWith("movie:", StringComparison.Ordinal)) return MovieUrl(id, item.ContainerExtension);
+        return item.Url;
+    }
+
+    // Not: format parametresi geriye dönük uyumluluk için duruyor; adres ResolveUrl ile üretilir.
     public MediaItem ToMediaItem(XtreamLiveStream s, IReadOnlyDictionary<string, string> cats, LiveFormat f)
-        => new($"live:{s.StreamId}", s.Name, LiveUrl(s.StreamId, f), NullIfEmpty(s.StreamIcon), GroupOf(s.CategoryId, cats), MediaKind.Live, NullIfEmpty(s.EpgChannelId))
+        => new($"live:{s.StreamId}", s.Name, "", NullIfEmpty(s.StreamIcon), GroupOf(s.CategoryId, cats), MediaKind.Live, NullIfEmpty(s.EpgChannelId))
         { XtreamId = s.StreamId };
 
     public MediaItem ToMediaItem(XtreamVodStream s, IReadOnlyDictionary<string, string> cats)
-        => new($"movie:{s.StreamId}", s.Name, MovieUrl(s.StreamId, s.ContainerExtension), NullIfEmpty(s.StreamIcon), GroupOf(s.CategoryId, cats), MediaKind.Movie, null)
+        => new($"movie:{s.StreamId}", s.Name, "", NullIfEmpty(s.StreamIcon), GroupOf(s.CategoryId, cats), MediaKind.Movie, null)
         { XtreamId = s.StreamId, ContainerExtension = s.ContainerExtension, Rating = NullIfEmpty(s.Rating) };
 
     public MediaItem ToMediaItem(XtreamSeries s, IReadOnlyDictionary<string, string> cats)

@@ -8,7 +8,8 @@ namespace VOC.Services;
 /// <summary>"Tek pencere" ayarı: ikinci açılış, dosya argümanlarını çalışan örneğe iletip kapanır.</summary>
 public static class SingleInstance
 {
-    private static readonly string Id = "VOC-" + Environment.UserName.GetHashCode().ToString("x8");
+    // string.GetHashCode süreçten sürece değiştiği için kararlı FNV özeti kullanılır.
+    private static readonly string Id = "VOC-" + VOC.Core.Services.StableId.Of(Environment.UserName);
     private static Mutex? _mutex;
 
     /// <summary>Bu süreç birincil örnek olduysa true; değilse argümanları iletir ve false döner.</summary>

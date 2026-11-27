@@ -15,6 +15,19 @@ public partial class App : Application
     {
         base.OnStartup(e);
         LibVLCSharp.Shared.Core.Initialize();
+        // Beklenmeyen hata uygulamayı kapatmasın: günlüğe yaz, kullanıcıya bildir.
+        DispatcherUnhandledException += (_, ex) =>
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(AppPaths.Logs);
+                System.IO.File.AppendAllText(System.IO.Path.Combine(AppPaths.Logs, "hatalar.log"), DateTime.Now.ToString("u") + " " + ex.Exception + Environment.NewLine);
+            }
+            catch (System.IO.IOException) { }
+            System.Windows.MessageBox.Show("Beklenmeyen bir hata oluştu: " + ex.Exception.Message, "VOC", MessageBoxButton.OK, MessageBoxImage.Warning);
+            ex.Handled = true;
+        };
+        TaskScheduler.UnobservedTaskException += (_, ex) => ex.SetObserved();
         if (Environment.GetEnvironmentVariable("VOC_BINDING_TRACE") is { Length: > 0 } trace)
         {
             System.Diagnostics.PresentationTraceSources.DataBindingSource.Listeners.Add(new System.Diagnostics.TextWriterTraceListener(trace));

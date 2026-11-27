@@ -6,7 +6,8 @@ public static class M3uParser
 {
     public const string DefaultGroup = "Diğer";
 
-    public static M3uResult Parse(TextReader reader)
+    /// <param name="baseDir">Yerel liste dosyasının klasörü; göreli dosya yolları buna göre çözülür.</param>
+    public static M3uResult Parse(TextReader reader, string? baseDir = null)
     {
         var items = new List<MediaItem>();
         string? epgUrl = null;
@@ -44,6 +45,8 @@ public static class M3uParser
             else
             {
                 var url = line;
+                if (baseDir != null && !url.Contains("://") && !Path.IsPathRooted(url))
+                    url = Path.GetFullPath(Path.Combine(baseDir, url));
                 var group = attrs?.GetValueOrDefault("group-title");
                 if (string.IsNullOrWhiteSpace(group)) group = string.IsNullOrWhiteSpace(extGrp) ? DefaultGroup : extGrp;
                 var display = !string.IsNullOrWhiteSpace(name) ? name!

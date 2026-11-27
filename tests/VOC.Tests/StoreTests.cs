@@ -141,7 +141,7 @@ public class StoreTests : IDisposable
         var cat = new CatalogService(new HttpClient(h), Path.Combine(_dir, "cache"), settings);
         var c = await cat.LoadAsync(new PlaylistProfile { Name = "X", Kind = ProfileKind.Xtream, Server = "srv.example.com:8080", User = "u", Password = "p" }, false, default);
         Assert.Equal("Ulusal", c.Live[0].Group);
-        Assert.EndsWith("/live/u/p/101.m3u8", c.Live[0].Url);
+        Assert.EndsWith("/live/u/p/101.m3u8", cat.CreateXtream(new PlaylistProfile { Server = "srv.example.com:8080", User = "u", Password = "p" }).ResolveUrl(c.Live[0], LiveFormat.Hls));
         Assert.Equal(2, c.Movies.Count);
         Assert.Single(c.Series);
         Assert.Equal(2, c.Account!.MaxConnections);

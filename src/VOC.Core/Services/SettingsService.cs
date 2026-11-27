@@ -9,8 +9,23 @@ public sealed class SettingsService
     public SettingsService(string dir)
     {
         _path = Path.Combine(dir, "settings.json");
-        Current = JsonFile.Read<AppSettings>(_path) ?? new AppSettings();
+        Current = Normalize(JsonFile.Read<AppSettings>(_path) ?? new AppSettings());
     }
+
+    /// <summary>Elle düzenlenmiş/içe aktarılmış dosyada eksik (null) bölümleri varsayılanla doldurur.</summary>
+    private static AppSettings Normalize(AppSettings s)
+    {
+        s.Interface ??= new(); s.Video ??= new(); s.Audio ??= new(); s.Subtitle ??= new();
+        s.Playback ??= new(); s.Network ??= new(); s.Shortcuts ??= new(); s.Advanced ??= new();
+        s.Subtitle.Encoding ??= "Windows-1254";
+        s.Subtitle.Color ??= "#FFFFFF";
+        s.Network.UserAgent ??= "VOC/1.0";
+        s.Advanced.ExtraLibVlcOptions ??= "";
+        return s;
+    }
+
+    private static int ParseColor(string? hex)
+        => int.TryParse(hex?.TrimStart('#'), System.Globalization.NumberStyles.HexNumber, null, out var v) ? v & 0xFFFFFF : 0xFFFFFF;
 
     public AppSettings Current { get; private set; }
     public event Action? Changed;
@@ -37,9 +52,9 @@ public sealed class SettingsService
 
     public bool Import(string path)
     {
-        var s = JsonFile.Read<AppSettings>(path);
+        var s = JsonFile.Read<AppSettings>(path, backupCorrupt: false);
         if (s == null) return false;
-        Apply(s);
+        Apply(Normalize(s));
         return true;
     }
 
@@ -68,7 +83,7 @@ public sealed class SettingsService
         };
         if (s.Subtitle.AutoLoad) o.Add("--sub-autodetect-file"); else o.Add("--no-sub-autodetect-file");
         if (s.Subtitle.FontSize > 0) o.Add($"--freetype-fontsize={s.Subtitle.FontSize}");
-        o.Add($"--freetype-color={Convert.ToInt32(s.Subtitle.Color.TrimStart('#'), 16)}");
+        o.Add($"--freetype-color={ParseColor(s.Subtitle.Color)}");
         o.Add(s.Subtitle.Outline ? "--freetype-outline-thickness=4" : "--freetype-outline-thickness=0");
         if (!string.IsNullOrWhiteSpace(s.Audio.PreferredLanguage)) o.Add($"--audio-language={s.Audio.PreferredLanguage}");
         if (!string.IsNullOrWhiteSpace(s.Subtitle.PreferredLanguage)) o.Add($"--sub-language={s.Subtitle.PreferredLanguage}");

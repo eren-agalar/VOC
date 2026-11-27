@@ -133,7 +133,12 @@ public abstract partial class BrowserViewModel : ObservableObject
 
     /// <summary>Oynatma isteği; dizide boş (bölüm seçilmeli).</summary>
     public static PlayRequest ToRequest(MediaItem i)
-        => new(i.Url, i.Name, i.Kind, i.Kind == MediaKind.Live ? null : i.Id) { Source = i };
+    {
+        // Xtream adresi kimlik bilgisi içerdiği için kaydedilmez; güncel hesapla burada üretilir.
+        var state = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<AppState>(App.Services);
+        var url = state.Xtream?.ResolveUrl(i, state.Settings.Current.Network.LiveFormat) ?? i.Url;
+        return new(url, i.Name, i.Kind, i.Kind == MediaKind.Live ? null : i.Id) { Source = i };
+    }
 }
 
 public sealed class LiveTvViewModel(AppState state) : BrowserViewModel(state, MediaKind.Live)

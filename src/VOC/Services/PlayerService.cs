@@ -161,7 +161,16 @@ public sealed class PlayerService : IDisposable
         EnsureEngine();
         _current = r;
         var old = _media;
-        var uri = r.Url.Contains("://") ? new Uri(r.Url) : new Uri(Path.GetFullPath(r.Url));
+        Uri? uri = null;
+        try { uri = r.Url.Contains("://") ? (Uri.TryCreate(r.Url, UriKind.Absolute, out var u) ? u : null) : new Uri(Path.GetFullPath(r.Url)); }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException or UriFormatException) { }
+        if (uri == null)
+        {
+            _current = r;
+            MediaChanged?.Invoke();
+            Error?.Invoke("Adres geçersiz, açılamadı.");
+            return;
+        }
         _media = new Media(_vlc!, uri);
         var net = _settings.Current.Network;
         _media.AddOption($":network-caching={(r.Kind == MediaKind.Live ? net.LiveCachingMs : net.CachingMs)}");
