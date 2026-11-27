@@ -14,6 +14,7 @@ public sealed class PlayerService : IDisposable
     private readonly SettingsService _settings;
     private readonly LibraryStore _library;
     private string[] _options = [];
+    private int _ticks;
     private LibVLC? _vlc;
     private Media? _media;
     private PlayRequest? _current;
@@ -26,7 +27,12 @@ public sealed class PlayerService : IDisposable
         Queue = new PlayQueue { Repeat = settings.Current.Playback.EndOfPlaylist == EndOfPlaylist.Repeat };
         EnsureEngine();
         _resumeTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        _resumeTimer.Tick += (_, _) => SaveResume();
+        _resumeTimer.Tick += (_, _) =>
+        {
+            SaveResume();
+            // Çökme ya da elektrik kesintisinde son izlenenler ve konumlar kaybolmasın.
+            if (_current != null && ++_ticks % 6 == 0) _library.Save();
+        };
         _resumeTimer.Start();
     }
 
@@ -104,12 +110,24 @@ public sealed class PlayerService : IDisposable
         }
         Player = new MediaPlayer(_vlc) { EnableHardwareDecoding = _settings.Current.Video.HardwareDecoding != HardwareDecoding.Off };
         Player.Volume = volume;
-        Player.Playing += (_, _) => Ui(() => StateChanged?.Invoke());
-        Player.Paused += (_, _) => Ui(() => StateChanged?.Invoke());
+        Player.Playing += (_, _) => Ui(() =>
+        {
+            _startPending = false;
+            _paused = false;
+            if (_repause) { _repause = false; Player.SetPause(true); }
+            StateChanged?.Invoke();
+        });
+        Player.Paused += (_, _) => Ui(() => { _paused = true; StateChanged?.Invoke(); });
         Player.Stopped += (_, _) => Ui(() => StateChanged?.Invoke());
+        Player.LengthChanged += (_, e) => Interlocked.Exchange(ref _length, e.Length);
+        Player.SeekableChanged += (_, e) => _seekable = e.Seekable != 0;
         Player.Buffering += (_, _) => { };
         Player.PositionChanged += (_, e) => Ui(() => PositionChanged?.Invoke(e.Position));
-        Player.TimeChanged += (_, e) => Ui(() => TimeChanged?.Invoke(TimeSpan.FromMilliseconds(e.Time)));
+        Player.TimeChanged += (_, e) =>
+        {
+            Interlocked.Exchange(ref _time, e.Time);
+            Ui(() => TimeChanged?.Invoke(TimeSpan.FromMilliseconds(e.Time)));
+        };
         Player.ESAdded += (_, _) => Ui(() => TracksChanged?.Invoke());
         Player.ESDeleted += (_, _) => Ui(() => TracksChanged?.Invoke());
         Player.ESSelected += (_, _) => Ui(() => TracksChanged?.Invoke());
@@ -136,6 +154,67 @@ public sealed class PlayerService : IDisposable
         var next = Queue.Next();
         if (next != null) Start(next, null);
         else StateChanged?.Invoke();
+    }
+
+    // LibVLC durum okuyucuları (Time, Length, IsSeekable) oynatıcı kilidini alır; arka planda Stop sürerken
+    // UI thread'inden çağrılırsa kilitlenme riski olur. Bu yüzden değerler olaylardan önbelleğe alınır.
+    private long _time;
+    private long _length;
+    private volatile bool _seekable;
+    private bool _paused;
+    private bool _repause;
+    private bool _startPending;
+    private TimeSpan? _pendingStartAt;
+
+    /// <summary>Oynatma konumu (ms), olaylardan.</summary>
+    public long Time => Interlocked.Read(ref _time);
+    /// <summary>Süre (ms; bilinmiyorsa 0), olaylardan.</summary>
+    public long Length => Interlocked.Read(ref _length);
+    public bool IsSeekable => _seekable;
+
+    /// <summary>
+    /// Görüntüyü hedef VideoView'a bağlayıp yeni bir istek çalar. Önceki medya yeniden açılmaz;
+    /// hedef henüz yüklenmediyse oynatma yüklenince başlar (aksi halde LibVLC kendi penceresini açar).
+    /// </summary>
+    public void PlayIn(LibVLCSharp.WPF.VideoView target, PlayRequest request, TimeSpan? startAt = null, bool replaceQueue = true)
+    {
+        if (replaceQueue) Queue.ReplaceWith(request);
+        Bind(target, stopCurrent: true);
+        WhenLoaded(target, () => Start(request, startAt));
+    }
+
+    /// <summary>Sıradaki bir öğeyi hedef görünümde çalar.</summary>
+    public void PlayQueueIndexIn(LibVLCSharp.WPF.VideoView target, int index)
+    {
+        if (Queue.JumpTo(index) is not { } r) return;
+        PlayIn(target, r, null, replaceQueue: false);
+    }
+
+    private void Bind(LibVLCSharp.WPF.VideoView target, bool stopCurrent)
+    {
+        if (BoundView == target && target.MediaPlayer == Player) return;
+        if (stopCurrent && _current != null) { var p = Player; Enqueue(p.Stop); }
+        if (BoundView != null && BoundView != target) BoundView.MediaPlayer = null;
+        BoundView = target;
+        target.MediaPlayer = Player;
+    }
+
+    private static void WhenLoaded(FrameworkElement target, Action a)
+    {
+        if (target.IsLoaded) { Ui(a); return; }
+        RoutedEventHandler? h = null;
+        h = (_, _) => { target.Loaded -= h; a(); };
+        target.Loaded += h;
+    }
+
+    /// <summary>Oynatmayı durdurur ve oynatıcıyı boş duruma getirir.</summary>
+    public void Clear()
+    {
+        Stop();
+        Queue.Clear();
+        _current = null;
+        MediaChanged?.Invoke();
+        StateChanged?.Invoke();
     }
 
     /// <summary>Tek bir öğeyi çalar (sırayı değiştirir).</summary>
@@ -171,6 +250,12 @@ public sealed class PlayerService : IDisposable
             Error?.Invoke("Adres geçersiz, açılamadı.");
             return;
         }
+        _startPending = true;
+        _pendingStartAt = startAt;
+        _paused = false;
+        Interlocked.Exchange(ref _time, startAt is { } st && st > TimeSpan.Zero ? (long)st.TotalMilliseconds : 0);
+        Interlocked.Exchange(ref _length, 0);
+        _seekable = false;
         _media = new Media(_vlc!, uri);
         var net = _settings.Current.Network;
         _media.AddOption($":network-caching={(r.Kind == MediaKind.Live ? net.LiveCachingMs : net.CachingMs)}");
@@ -194,12 +279,18 @@ public sealed class PlayerService : IDisposable
             ResumeAvailable?.Invoke(pos);
     }
 
-    public void SeekTo(TimeSpan t) { if (Player.IsSeekable) Player.Time = (long)t.TotalMilliseconds; }
+    public void SeekTo(TimeSpan t)
+    {
+        if (_current == null) return;
+        if (IsSeekable) Player.Time = (long)t.TotalMilliseconds;
+        else Start(_current, t); // medya daha açılmadıysa başlangıç konumuyla yeniden aç
+    }
 
     public void TogglePause()
     {
-        if (Player.IsPlaying) Player.Pause();
-        else if (Player.State is VLCState.Paused) Player.Play();
+        if (_startPending) return; // açılıyor: ikinci kez başlatma
+        if (_paused) Player.SetPause(false);
+        else if (Player.IsPlaying) Player.SetPause(true);
         else if (_current != null) Start(_current, null);
     }
 
@@ -212,13 +303,14 @@ public sealed class PlayerService : IDisposable
 
     public void Seek(TimeSpan delta)
     {
-        if (!Player.IsSeekable) return;
-        var t = Math.Max(0, Player.Time + (long)delta.TotalMilliseconds);
-        if (Player.Length > 0) t = Math.Min(t, Player.Length - 500);
+        if (!IsSeekable) return;
+        var t = Math.Max(0, Time + (long)delta.TotalMilliseconds);
+        if (Length > 0) t = Math.Min(t, Length - 500);
+        Interlocked.Exchange(ref _time, t);
         Player.Time = t;
     }
 
-    public void SeekFraction(double f) { if (Player.IsSeekable) Player.Position = (float)Math.Clamp(f, 0, 1); }
+    public void SeekFraction(double f) { if (IsSeekable) Player.Position = (float)Math.Clamp(f, 0, 1); }
 
     public int MaxVolume => _settings.Current.Audio.MaxVolume;
 
@@ -260,8 +352,9 @@ public sealed class PlayerService : IDisposable
     public void SaveResume()
     {
         if (_current?.ResumeKey is not { } key || Player == null || !_settings.Current.Playback.Resume) return;
-        var len = TimeSpan.FromMilliseconds(Math.Max(0, Player.Length));
-        var pos = TimeSpan.FromMilliseconds(Math.Max(0, Player.Time));
+        if (_startPending) return; // yeni medya henüz başlamadı; eski konum yazılmasın
+        var len = TimeSpan.FromMilliseconds(Math.Max(0, Length));
+        var pos = TimeSpan.FromMilliseconds(Math.Max(0, Time));
         if (ResumePolicy.ShouldSave(pos, len)) _library.SaveResume(key, pos);
         else if (len > TimeSpan.Zero && pos >= len - TimeSpan.FromSeconds(60)) _library.ClearResume(key);
     }
@@ -276,27 +369,21 @@ public sealed class PlayerService : IDisposable
     public void MoveVideoTo(LibVLCSharp.WPF.VideoView target)
     {
         if (BoundView == target && target.MediaPlayer == Player) return;
-        var restart = _current != null && (Player.IsPlaying || Player.State is VLCState.Opening or VLCState.Buffering or VLCState.Paused);
-        var wasPaused = Player.State == VLCState.Paused;
-        var at = !IsLive && Player.Time > 0 ? TimeSpan.FromMilliseconds(Player.Time) : (TimeSpan?)null;
-        if (restart) { var p = Player; Enqueue(p.Stop); }
-        if (BoundView != null && BoundView != target) BoundView.MediaPlayer = null;
-        BoundView = target;
-        target.MediaPlayer = Player;
+        // LibVLC durumu yerine kendi izlediğimiz durum: kuyruktaki Play henüz çalışmamış olabilir.
+        var restart = _current != null && (_startPending || Player.IsPlaying || _paused);
+        // Bekleyen başlatmada istenen konum korunur (null ise kaldığı yer önerisi yeniden gösterilir).
+        TimeSpan? at = _startPending ? _pendingStartAt
+            : IsLive ? TimeSpan.Zero
+            : TimeSpan.FromMilliseconds(Time);
+        var wasPaused = _paused && !IsLive;
+        Bind(target, stopCurrent: restart);
         if (!restart) return;
         var req = _current!;
-        void Go()
+        WhenLoaded(target, () =>
         {
-            Start(req, at ?? TimeSpan.Zero);
-            if (wasPaused) { var p = Player; Enqueue(() => p.SetPause(true)); }
-        }
-        if (target.IsLoaded) Ui(Go);
-        else
-        {
-            RoutedEventHandler? h = null;
-            h = (_, _) => { target.Loaded -= h; Go(); };
-            target.Loaded += h;
-        }
+            Start(req, at);
+            _repause = wasPaused; // oynamaya başlayınca yeniden duraklat (Playing olayında)
+        });
     }
 
     public bool TakeSnapshot(string path) => Player.TakeSnapshot(0, path, 0, 0);

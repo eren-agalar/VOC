@@ -116,3 +116,28 @@ public class ReviewFixTests : IDisposable
         Assert.Equal((null, null), await svc.GetNowNextAsync(item, DateTimeOffset.Now));
     }
 }
+
+public class EpgRetryTests
+{
+    private sealed class FlakyHttp : HttpMessageHandler
+    {
+        public int Calls;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken ct)
+        {
+            if (Interlocked.Increment(ref Calls) == 1) throw new HttpRequestException("geçici");
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(FakeHttp.Fixture("short_epg")) });
+        }
+    }
+
+    [Fact]
+    public async Task Epg_TransientFailure_IsRetried()
+    {
+        var h = new FlakyHttp();
+        var svc = new EpgService();
+        svc.Reset(new XtreamClient(new HttpClient(h), "http://s", "u", "p"));
+        var item = new MediaItem("live:1", "K", "", null, "G", MediaKind.Live, null) { XtreamId = 1 };
+        var at = DateTimeOffset.FromUnixTimeSeconds(1795773600 + 60);
+        var (now, _) = await svc.GetNowNextAsync(item, at);
+        Assert.Equal("Haberler", now?.Title);
+    }
+}

@@ -46,7 +46,7 @@ public sealed partial class DetailViewModel(AppState state) : ObservableObject
 
         var item = row.Item;
         Info = string.Join("  •  ", new[] { item.Year, item.Rating is { } r ? "★ " + r : null, item.Group }.Where(s => !string.IsNullOrEmpty(s)));
-        if (item.Kind == MediaKind.Movie && state.Library.GetResume(item.Id) is { } pos)
+        if (item.Kind == MediaKind.Movie && state.Library.GetResume(state.ResumeKey(item.Id)) is { } pos)
             ResumeText = $"Kaldığınız yer: {(pos.TotalHours >= 1 ? pos.ToString(@"h\:mm\:ss") : pos.ToString(@"m\:ss"))}";
 
         var x = state.Xtream;
@@ -103,5 +103,5 @@ public sealed partial class DetailViewModel(AppState state) : ObservableObject
     }
 
     public PlayRequest EpisodeRequest(EpisodeRow e)
-        => new(e.Url, $"{e.SeriesName} — S{SelectedSeason:00}E{e.Episode.EpisodeNum:00} {e.Title}", MediaKind.Series, e.Key) { Source = Row?.Item };
+        => new(e.Url, $"{e.SeriesName} — S{SelectedSeason:00}E{e.Episode.EpisodeNum:00} {e.Title}", MediaKind.Series, state.ResumeKey(e.Key)) { Source = Row?.Item };
 }

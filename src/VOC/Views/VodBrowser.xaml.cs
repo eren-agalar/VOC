@@ -44,7 +44,8 @@ public partial class VodBrowser : UserControl
     private void PlayMovie()
     {
         if (_vm?.SelectedItem is not { } row || row.Item.Kind != MediaKind.Movie) return;
-        _player!.Play(BrowserViewModel.ToRequest(row.Item));
+        if (Application.Current.MainWindow is not MainWindow mw) return;
+        _player!.PlayIn(mw.Player.VideoSurface, BrowserViewModel.ToRequest(row.Item));
         GoToPlayer();
     }
 
@@ -54,7 +55,7 @@ public partial class VodBrowser : UserControl
         if (index < 0 || index >= eps.Count) return;
         _player!.Queue.Clear();
         _player.Queue.AddRange(eps.Select(Detail.EpisodeRequest));
-        _player.PlayQueueIndex(index);
+        if (Application.Current.MainWindow is MainWindow mw) _player.PlayQueueIndexIn(mw.Player.VideoSurface, index);
         GoToPlayer();
     }
 

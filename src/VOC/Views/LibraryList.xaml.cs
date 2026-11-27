@@ -68,7 +68,7 @@ public partial class LibraryList : UserControl
             App.Services.GetRequiredService<SeriesPage>().Select(item);
             return;
         }
-        _player.Play(BrowserViewModel.ToRequest(item));
+        _player.PlayIn(mw.Player.VideoSurface, BrowserViewModel.ToRequest(item));
         mw.NavigateToPlayer();
     }
 

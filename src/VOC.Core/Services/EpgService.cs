@@ -50,12 +50,21 @@ public sealed class EpgService
                 {
                     // Bekleme sırasında başka bir istek aynı kanalı yüklemiş olabilir.
                     if (_xtreamCache.TryGetValue(id, out var fresh) && now - fresh.At <= XtreamCacheTtl) c = fresh;
-                    else c = (now, await _xtream.GetShortEpgAsync(id, ct).ConfigureAwait(false));
+                    else
+                    {
+                        IReadOnlyList<EpgEntry> list2;
+                        // Geçici ağ hatalarında bir kez daha dene.
+                        try { list2 = await _xtream.GetShortEpgAsync(id, ct).ConfigureAwait(false); }
+                        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+                        { list2 = await _xtream.GetShortEpgAsync(id, ct).ConfigureAwait(false); }
+                        c = (now, list2);
+                    }
                 }
                 catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
                     // EPG isteğe bağlıdır: hiçbir hata kanal listesini ya da uygulamayı etkilememeli.
-                    c = (now, []);
+                    // Hata kısa süre önbellekte kalır (1 dk sonra yeniden denenir), 10 dk değil.
+                    c = (now - XtreamCacheTtl + TimeSpan.FromMinutes(1), []);
                 }
                 finally
                 {

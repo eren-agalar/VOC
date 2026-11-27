@@ -57,13 +57,12 @@
                          MouseDoubleClick="Channels_MouseDoubleClick" KeyDown="Channels_KeyDown" SelectionChanged="Channels_SelectionChanged">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                            <EventSetter Event="Loaded" Handler="ChannelRow_Loaded" />
                             <Setter Property="Padding" Value="8,6" />
                         </Style>
                     </ListBox.ItemContainerStyle>
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:ItemRow}">
-                            <Grid Height="48">
+                            <Grid Height="48" DataContextChanged="ChannelRow_DataContextChanged" Loaded="ChannelRow_Loaded">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="64" />
                                     <ColumnDefinition Width="*" />

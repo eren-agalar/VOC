@@ -38,6 +38,9 @@ public sealed partial class AppState : ObservableObject
 
     public XtreamClient? Xtream { get; private set; }
 
+    /// <summary>Kaldığı yer anahtarı; farklı sunuculardaki aynı numaralı içerikler karışmasın diye profile bağlıdır.</summary>
+    public string ResumeKey(string itemId) => ActiveProfile is { } p ? $"{p.Id:N}:{itemId}" : itemId;
+
     /// <summary>Katalog değiştiğinde (yeni profil, yenileme) tetiklenir.</summary>
     public event Action? CatalogChanged;
 
@@ -52,6 +55,7 @@ public sealed partial class AppState : ObservableObject
         Epg.Reset(Xtream);
         if (profile == null)
         {
+            IsLoading = false; // iptal edilen önceki yükleme bu bayrağı sıfırlamaz
             Catalog = null;
             CatalogChanged?.Invoke();
             return;

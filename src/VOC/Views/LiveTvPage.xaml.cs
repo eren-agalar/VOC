@@ -30,29 +30,44 @@ public partial class LiveTvPage : Page
             }, DispatcherPriority.ContextIdle);
         };
         _epgTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-        _epgTimer.Tick += async (_, _) => { if (_vm.SelectedItem is { } r) await _vm.UpdateEpg(r); };
+        _epgTimer.Tick += async (_, _) =>
+        {
+            try { if (_vm.SelectedItem is { } r) await _vm.UpdateEpg(r); }
+            catch (Exception) { /* EPG isteğe bağlı */ }
+        };
     }
 
+    /// <summary>
+    /// Sanallaştırılmış listede kaplar yeniden kullanıldığında Loaded tekrar tetiklenmez, ama DataContext değişir.
+    /// Bu yüzden EPG isteği satırın veri bağlamı değiştiğinde yapılır.
+    /// </summary>
+    private void ChannelRow_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is ItemRow row) _vm.RequestEpg(row);
+    }
+
+    /// <summary>İlk oluşturulan satırlarda DataContextChanged gelmeyebilir; yüklenince de istenir.</summary>
     private void ChannelRow_Loaded(object sender, RoutedEventArgs e)
     {
-        if (sender is ListBoxItem { DataContext: ItemRow row }) _vm.RequestEpg(row);
+        if (sender is FrameworkElement { DataContext: ItemRow row }) _vm.RequestEpg(row);
     }
 
     private void Channels_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_vm.SelectedItem is not { } row) return;
         PreviewHint.Visibility = Visibility.Collapsed;
-        _player.MoveVideoTo(PreviewVideo);
-        if (_player.Current?.Source?.Id != row.Item.Id) _player.Play(BrowserViewModel.ToRequest(row.Item));
-        _ = _vm.UpdateEpg(row);
+        if (_player.Current?.Source?.Id == row.Item.Id) _player.MoveVideoTo(PreviewVideo);
+        else _player.PlayIn(PreviewVideo, BrowserViewModel.ToRequest(row.Item));
+        _vm.RequestEpg(row);
     }
 
     private void Watch()
     {
         if (_vm.SelectedItem is not { } row) return;
-        if (_player.Current?.Source?.Id != row.Item.Id) _player.Play(BrowserViewModel.ToRequest(row.Item));
+        if (Application.Current.MainWindow is not MainWindow mw) return;
+        if (_player.Current?.Source?.Id != row.Item.Id) _player.PlayIn(mw.Player.VideoSurface, BrowserViewModel.ToRequest(row.Item));
         QueueSiblings(row);
-        if (Application.Current.MainWindow is MainWindow mw) mw.NavigateToPlayer();
+        mw.NavigateToPlayer();
     }
 
     /// <summary>Oynatıcıda N/P ile kanal değiştirilebilsin diye görünen listeyi sıraya koyar.</summary>

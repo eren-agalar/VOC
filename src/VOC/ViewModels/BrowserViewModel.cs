@@ -20,7 +20,7 @@ public sealed partial class ItemRow(MediaItem item) : ObservableObject
     public string? Logo => Item.Logo;
     public string Group => Item.Group;
     public string? Meta => string.Join("  •  ", new[] { Item.Year, Item.Rating is { } r ? "★ " + r : null }.Where(s => !string.IsNullOrEmpty(s)));
-    internal bool EpgRequested;
+    public bool EpgRequested;
     [ObservableProperty] private string? _now;
     [ObservableProperty] private string? _next;
     [ObservableProperty] private double _progress;
@@ -102,16 +102,15 @@ public abstract partial class BrowserViewModel : ObservableObject
         var group = SelectedCategory?.Group;
         var q = Search;
         var profile = State.ActiveProfile?.Id;
+        var favs = profile is { } pid ? State.Library.Favorites(pid).Select(f => f.Id).ToHashSet() : new HashSet<string>();
         try
         {
             var rows = await Task.Run(() =>
             {
                 var list = CatalogFilter.Apply(src, group, q, cts.Token);
-                return list.Select(i => new ItemRow(i)).ToList();
+                return list.Select(i => new ItemRow(i) { IsFavorite = favs.Contains(i.Id) }).ToList();
             }, cts.Token);
             if (cts.IsCancellationRequested) return;
-            if (profile is { } pid)
-                foreach (var r in rows) r.IsFavorite = State.Library.IsFavorite(pid, r.Item.Id);
             Items = rows;
             CountText = rows.Count == 0 ? "" : $"{rows.Count:N0} içerik";
             OnPropertyChanged(nameof(EmptyText));
@@ -137,7 +136,7 @@ public abstract partial class BrowserViewModel : ObservableObject
         // Xtream adresi kimlik bilgisi içerdiği için kaydedilmez; güncel hesapla burada üretilir.
         var state = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<AppState>(App.Services);
         var url = state.Xtream?.ResolveUrl(i, state.Settings.Current.Network.LiveFormat) ?? i.Url;
-        return new(url, i.Name, i.Kind, i.Kind == MediaKind.Live ? null : i.Id) { Source = i };
+        return new(url, i.Name, i.Kind, i.Kind == MediaKind.Live ? null : state.ResumeKey(i.Id)) { Source = i };
     }
 }
 
@@ -148,7 +147,8 @@ public sealed class LiveTvViewModel(AppState state) : BrowserViewModel(state, Me
     {
         if (row.EpgRequested) return;
         row.EpgRequested = true;
-        await UpdateEpg(row);
+        try { await UpdateEpg(row); }
+        catch (Exception) { row.EpgRequested = false; } // EPG isteğe bağlı; hata uygulamayı etkilemesin
     }
 
     public async Task UpdateEpg(ItemRow row)

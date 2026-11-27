@@ -26,6 +26,7 @@ public partial class ProfilesPage : Page
 {
     private readonly AppState _state;
     private PlaylistProfile? _editing;
+    private Guid _draftId = Guid.NewGuid(); // test ve kayıt aynı önbelleği kullansın
 
     public ProfilesPage(AppState state)
     {
@@ -76,6 +77,7 @@ public partial class ProfilesPage : Page
     private void ClearForm()
     {
         _editing = null;
+        _draftId = Guid.NewGuid();
         FormTitle.Text = "Yeni liste";
         NameBox.Text = ServerBox.Text = UserBox.Text = UrlBox.Text = "";
         PassBox.Password = "";
@@ -105,7 +107,7 @@ public partial class ProfilesPage : Page
             return null;
         }
         if (name.Length == 0) name = isX ? XtreamClient.NormalizeServer(ServerBox.Text).Split("://")[^1] : "M3U listesi";
-        var baseP = _editing ?? new PlaylistProfile();
+        var baseP = _editing ?? new PlaylistProfile { Id = _draftId };
         return baseP with
         {
             Name = name,

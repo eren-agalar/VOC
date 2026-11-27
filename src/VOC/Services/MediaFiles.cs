@@ -58,7 +58,8 @@ public static class MediaFiles
                 if (Playlists.Contains(ext))
                 {
                     using var r = new StreamReader(p);
-                    foreach (var i in M3uParser.Parse(r).Items)
+                    // Listedeki göreli yollar, listenin bulunduğu klasöre göre çözülür.
+                    foreach (var i in M3uParser.Parse(r, Path.GetDirectoryName(Path.GetFullPath(p))).Items)
                         list.Add(new PlayRequest(i.Url, i.Name, i.Kind, i.Kind == MediaKind.Live ? null : i.Url));
                 }
                 else if (!Subtitles.Contains(ext))

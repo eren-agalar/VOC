@@ -208,7 +208,7 @@
                         </DockPanel></Border>
                         <Border Style="{StaticResource Row}"><DockPanel>
                             <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.LiveFormats}" SelectedValue="{Binding Network.LiveFormat}" />
-                            <StackPanel><TextBlock Text="Xtream canlı yayın biçimi" Style="{StaticResource RowTitle}" /><TextBlock Text="Değişiklik listeyi yeniledikten sonra geçerli olur" Style="{StaticResource RowHint}" /></StackPanel>
+                            <StackPanel><TextBlock Text="Xtream canlı yayın biçimi" Style="{StaticResource RowTitle}" /><TextBlock Text="Bir sonraki kanal açılışında geçerli olur" Style="{StaticResource RowHint}" /></StackPanel>
                         </DockPanel></Border>
                         <Border Style="{StaticResource Row}"><DockPanel>
                             <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.RefreshHours}" SelectedValue="{Binding Network.RefreshHours}" />
@@ -224,7 +224,7 @@
                         </DockPanel></Border>
                         <Border Style="{StaticResource Row}"><DockPanel>
                             <ui:TextBox DockPanel.Dock="Right" Width="260" Text="{Binding Network.UserAgent, UpdateSourceTrigger=PropertyChanged}" />
-                            <StackPanel><TextBlock Text="User-Agent" Style="{StaticResource RowTitle}" /><TextBlock Text="Bazı sağlayıcılar belirli bir uygulama kimliği ister" Style="{StaticResource RowHint}" /></StackPanel>
+                            <StackPanel><TextBlock Text="User-Agent" Style="{StaticResource RowTitle}" /><TextBlock Text="Bazı sağlayıcılar belirli bir uygulama kimliği ister. Yayınlarda hemen, liste indirmede yeniden başlatınca geçerli olur" Style="{StaticResource RowHint}" /></StackPanel>
                         </DockPanel></Border>
                     </StackPanel>
 
@@ -258,7 +258,7 @@
                                 <ui:Button Content="Klasörü aç" Margin="0,0,12,0" Click="OpenLogs_Click" />
                                 <ui:ToggleSwitch IsChecked="{Binding Advanced.Logging}" />
                             </StackPanel>
-                            <StackPanel><TextBlock Text="Günlük kaydı" Style="{StaticResource RowTitle}" /><TextBlock Text="Sorun bildirmek için oynatma motorunun ayrıntılı kaydını tutar" Style="{StaticResource RowHint}" /></StackPanel>
+                            <StackPanel><TextBlock Text="Günlük kaydı" Style="{StaticResource RowTitle}" /><TextBlock Text="Sorun bildirmek için oynatma motorunun ayrıntılı kaydını tutar. Kayıtta yayın adresleri (Xtream kullanıcı adı ve şifresi dahil) bulunabilir; paylaşmadan önce kontrol edin" Style="{StaticResource RowHint}" /></StackPanel>
                         </DockPanel></Border>
                         <Border Style="{StaticResource Row}"><DockPanel>
                             <ui:Button DockPanel.Dock="Right" Content="Önbelleği temizle" Click="ClearCache_Click" VerticalAlignment="Center" />

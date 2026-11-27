@@ -55,7 +55,7 @@ public partial class PlayerPage : Page
         _player.TimeChanged += t =>
         {
             TimeText.Text = Fmt(t);
-            var len = _player.Player.Length;
+            var len = _player.Length;
             if (len > 0) DurationText.Text = Fmt(TimeSpan.FromMilliseconds(len));
         };
         _player.Error += msg => ShowBanner(msg, "Tekrar dene", () => _player.Retry(), true);
@@ -148,6 +148,9 @@ public partial class PlayerPage : Page
         if (cur?.Source != null && _state.ActiveProfile is { } p) _state.Library.AddRecent(p.Id, cur.Source);
         UpdateState();
     }
+
+    /// <summary>Oynatıcı sayfasının video yüzeyi (başka sayfalardan buraya oynatmak için).</summary>
+    public LibVLCSharp.WPF.VideoView VideoSurface => Video;
 
     private bool _fitted;
 
@@ -435,8 +438,7 @@ public partial class PlayerPage : Page
 
     private void ClearQueue_Click(object sender, RoutedEventArgs e)
     {
-        _player.Stop();
-        _player.Queue.Clear();
+        _player.Clear();
     }
 
     // ---- bant ----

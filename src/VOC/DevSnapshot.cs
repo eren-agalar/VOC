@@ -39,6 +39,13 @@ internal static class DevSnapshot
                 case "search": { var vm = Get<ViewModels.LiveTvViewModel>(); vm.Search = arg; break; }
                 case "watch": typeof(Views.LiveTvPage).GetMethod("Watch", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(Get<Views.LiveTvPage>(), null); break;
                 case "key": mw.Player.Execute(Enum.Parse<Core.Services.PlayerAction>(arg)); break;
+                case "playmovie":
+                {
+                    var vm = Get<ViewModels.MoviesViewModel>(); vm.SelectedItem = vm.Items[n];
+                    var browser = (Views.VodBrowser)typeof(Views.MoviesPage).GetField("Browser", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(Get<Views.MoviesPage>())!;
+                    typeof(Views.VodBrowser).GetMethod("PlayMovie", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(browser, null);
+                    break;
+                }
             }
             await Task.Delay(150);
         }
@@ -103,6 +110,8 @@ internal static class DevSnapshot
                 for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) Walk(VisualTreeHelper.GetChild(d, i), depth + 1);
             }
             Walk(el, 0);
+            var live = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ViewModels.LiveTvViewModel>(App.Services);
+            foreach (var r in live.Items) dump.AppendLine($"epg {r.Name} req={r.EpgRequested} now={r.Now}");
             File.WriteAllText(path + ".dump.txt", dump.ToString());
             File.WriteAllText(path + ".state.txt",
                 $"state={player.Player.State} playing={player.Player.IsPlaying} time={player.Player.Time} length={player.Player.Length} " +

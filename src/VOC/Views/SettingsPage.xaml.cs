@@ -48,7 +48,11 @@ public partial class SettingsPage : Page
         IsVisibleChanged += (_, e) =>
         {
             if ((bool)e.NewValue) { _vm.Reload(); ShortcutList.ItemsSource = _vm.ShortcutRows; UpdateCacheInfo(); }
-            else StopCapture();
+            else
+            {
+                StopCapture();
+                Theme.Apply(_settings.Current.Interface.Theme, Application.Current.MainWindow);
+            }
         };
         Scroller.ScrollChanged += Scroller_ScrollChanged;
     }
