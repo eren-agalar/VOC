@@ -5,3 +5,4 @@ dist/
 *.user
 .superpowers/
 TestResults/
+tools/demo-assets/

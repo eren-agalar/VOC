@@ -1,0 +1,31 @@
+{
+  "live": {
+    "Ulusal": ["Nova 1", "Kanal Mavi", "Prizma TV", "Delta HD", "Orbit", "Vega TV", "Pusula"],
+    "Haber": ["Haber 360", "Gündem 24", "Ekspres Haber", "Merkez Haber", "Bülten TV"],
+    "Spor": ["Spor Arena", "Skor Plus", "Atletik", "Motor HD"],
+    "Belgesel": ["Ufuk Belgesel", "Yaban", "Tarih HD"],
+    "Çocuk": ["Mini Dünya", "Balon", "Çizgi Ada"]
+  },
+  "movies": [
+    ["Yıldızlararası Yolculuk", "Bilim Kurgu", 8.4, 2024],
+    ["Son Görev", "Aksiyon", 7.6, 2023],
+    ["Gülme Krizi", "Komedi", 7.1, 2022],
+    ["Kırmızı Şehir", "Aksiyon", 8.1, 2024],
+    ["Gece Treni", "Gerilim", 7.9, 2021],
+    ["Uzak Gezegen", "Bilim Kurgu", 8.0, 2025],
+    ["Mavi Kuş", "Dram", 7.4, 2023],
+    ["Sessiz Sokak", "Gerilim", 7.2, 2022],
+    ["Büyük Kaçış", "Aksiyon", 7.8, 2025],
+    ["Komşular", "Komedi", 6.9, 2021],
+    ["Zaman Makinesi", "Bilim Kurgu", 8.3, 2024],
+    ["Ada", "Dram", 7.7, 2025]
+  ],
+  "series": [
+    ["Kayıp Şehir", "Dram", 8.2, 2023],
+    ["Mahalle", "Komedi", 7.5, 2022],
+    ["Kuzey Rüzgârı", "Dram", 8.0, 2024],
+    ["Aile Meselesi", "Komedi", 7.3, 2021],
+    ["Derin Mavi", "Gerilim", 8.4, 2025],
+    ["Son Sinyal", "Bilim Kurgu", 7.9, 2024]
+  ]
+}

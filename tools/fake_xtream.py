@@ -1,13 +1,16 @@
 """Geliştirme için sahte Xtream Codes sunucusu.
 
-Kullanım: python tools/fake_xtream.py <ornek_video.mp4> [port]
-Kullanıcı: demo / demo123. Tüm yayınlar verilen video dosyasını döndürür.
+Kullanım: python tools/fake_xtream.py <ornek_medya> [port]
+Kullanıcı: demo / demo123. Tüm yayınlar verilen medya dosyasını döndürür (video ya da görsel).
+İçerik adları tools/demo-content.json'dan, logo/afişler tools/demo-assets/ klasöründen gelir
+(önce: dotnet run --project tools/DemoAssets -- .).
 """
 import base64
 import json
 import os
 import sys
 import time
+import mimetypes
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -15,16 +18,22 @@ VIDEO = sys.argv[1]
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8765
 USER, PASS = "demo", "demo123"
 
-LIVE_CATS = [("1", "Ulusal"), ("2", "Haber"), ("3", "Spor"), ("4", "Belgesel"), ("5", "Çocuk")]
-LIVE_NAMES = {
-    "1": ["TRT 1 HD", "Show TV", "Star TV", "ATV", "Kanal D", "NOW", "TV8"],
-    "2": ["Haber Global", "CNN Türk", "NTV", "TRT Haber", "Habertürk"],
-    "3": ["Spor Smart", "TRT Spor", "A Spor", "Eurosport 1"],
-    "4": ["National Geo", "Discovery", "TRT Belgesel"],
-    "5": ["Minika", "TRT Çocuk", "Cartoon"],
-}
-VOD_CATS = [("10", "Aksiyon"), ("11", "Komedi"), ("12", "Bilim Kurgu")]
-SERIES_CATS = [("20", "Dram"), ("21", "Komedi")]
+HERE = os.path.dirname(os.path.abspath(__file__))
+ASSETS = os.path.join(HERE, "demo-assets")
+with open(os.path.join(HERE, "demo-content.json"), encoding="utf-8") as fh:
+    CONTENT = json.load(fh)
+BASE = f"http://127.0.0.1:{PORT}"
+
+LIVE_CATS = [(str(i + 1), name) for i, name in enumerate(CONTENT["live"].keys())]
+LIVE_NAMES = {str(i + 1): names for i, names in enumerate(CONTENT["live"].values())}
+VOD_GENRES = sorted({m[1] for m in CONTENT["movies"]})
+SERIES_GENRES = sorted({m[1] for m in CONTENT["series"]})
+VOD_CATS = [(str(10 + i), g) for i, g in enumerate(VOD_GENRES)]
+SERIES_CATS = [(str(30 + i), g) for i, g in enumerate(SERIES_GENRES)]
+
+
+def asset(name):
+    return f"{BASE}/assets/{name}" if os.path.exists(os.path.join(ASSETS, name)) else ""
 
 
 def live_streams():
@@ -33,22 +42,21 @@ def live_streams():
         for n in names:
             sid += 1
             out.append({"num": sid - 100, "name": n, "stream_type": "live", "stream_id": sid,
-                        "stream_icon": "", "epg_channel_id": f"ch{sid}", "category_id": cid})
+                        "stream_icon": asset(f"logo_{sid}.png"), "epg_channel_id": f"ch{sid}", "category_id": cid})
     return out
 
 
 def vod_streams():
-    titles = ["Yıldızlararası Yolculuk", "Son Görev", "Gülme Krizi", "Kırmızı Şehir", "Gece Treni", "Uzak Gezegen",
-              "Mavi Kuş", "Sessiz Sokak", "Büyük Kaçış", "Komşular", "Zaman Makinesi", "Ada"]
-    return [{"num": i, "name": t, "stream_id": 5000 + i, "stream_icon": "", "rating": round(6 + (i % 4) * 0.7, 1),
-             "category_id": VOD_CATS[i % 3][0], "container_extension": "mp4", "added": "1700000000"}
-            for i, t in enumerate(titles)]
+    return [{"num": i, "name": t, "stream_id": 5000 + i, "stream_icon": asset(f"poster_{5000 + i}.png"), "rating": r,
+             "category_id": VOD_CATS[VOD_GENRES.index(g)][0], "container_extension": "mp4", "added": "1700000000"}
+            for i, (t, g, r, y) in enumerate(CONTENT["movies"])]
 
 
 def series():
-    return [{"num": i, "name": n, "series_id": 7000 + i, "cover": "", "plot": f"{n} dizisinin özeti.",
-             "releaseDate": f"20{18 + i}-01-01", "rating": str(7 + i * 0.3), "category_id": SERIES_CATS[i % 2][0]}
-            for i, n in enumerate(["Kayıp Şehir", "Mahalle", "Kuzey Rüzgarı", "Aile Meselesi"])]
+    return [{"num": i, "name": n, "series_id": 7000 + i, "cover": asset(f"poster_{7000 + i}.png"),
+             "plot": f"{n}: sırlarla dolu bir hikâye.", "releaseDate": f"{y}-01-01", "rating": str(r),
+             "category_id": SERIES_CATS[SERIES_GENRES.index(g)][0]}
+            for i, (n, g, r, y) in enumerate(CONTENT["series"])]
 
 
 def b64(s):
@@ -92,8 +100,10 @@ class H(BaseHTTPRequestHandler):
             if a == "get_series":
                 return self.send_json(series())
             if a == "get_vod_info":
-                return self.send_json({"info": {"plot": "Sahte sunucudan gelen film özeti. Uzun bir yolculuğun hikâyesi.",
-                                                "genre": "Macera", "releasedate": "2021-05-01", "rating": "7.8",
+                vid = int(q.get("vod_id", "5000")) - 5000
+                t, g, r, y = CONTENT["movies"][vid] if 0 <= vid < len(CONTENT["movies"]) else ("Film", "Macera", 7.5, 2024)
+                return self.send_json({"info": {"plot": f"{t}: sınırları zorlayan, nefes kesen bir yolculuk. Geçmişin izleri ile geleceğin umudu arasında kalan bir ekip, her şeyi değiştirecek bir karar vermek zorunda.",
+                                                "genre": g, "releasedate": f"{y}-05-01", "rating": str(r), "movie_image": asset(f"poster_{5000 + vid}.png"),
                                                 "duration": "01:52:00", "director": "Ayşe Yönetmen", "cast": "Ali Oyuncu, Zeynep Oyuncu"},
                                        "movie_data": {"stream_id": q.get("vod_id"), "container_extension": "mp4"}})
             if a == "get_series_info":
@@ -101,27 +111,34 @@ class H(BaseHTTPRequestHandler):
                 eps = {str(s): [{"id": f"{sid}{s}{e:02d}", "episode_num": e, "title": f"{s}. Sezon {e}. Bölüm",
                                  "container_extension": "mp4", "season": s, "info": {}} for e in range(1, 7)]
                        for s in (1, 2)}
-                return self.send_json({"info": {"name": "Dizi", "plot": "Sahte dizi özeti.", "genre": "Dram",
-                                                "releaseDate": "2020-01-01", "rating": "8.1"}, "episodes": eps})
+                k = sid - 7000
+                n, g, r, y = CONTENT["series"][k] if 0 <= k < len(CONTENT["series"]) else ("Dizi", "Dram", 8.0, 2024)
+                return self.send_json({"info": {"name": n, "plot": f"{n}: küçük bir kasabada başlayan, her bölümde yeni bir sırrın açığa çıktığı sürükleyici bir hikâye.",
+                                                "genre": g, "releaseDate": f"{y}-01-01", "rating": str(r), "cover": asset(f"poster_{sid}.png")}, "episodes": eps})
             if a == "get_short_epg":
                 now = int(time.time()) // 1800 * 1800
-                progs = ["Ana Haber", "Gündem", "Belgesel Kuşağı", "Akşam Filmi"]
+                progs = ["Akşam Bülteni", "Gündem Özel", "Belgesel Kuşağı", "Gece Sineması"]
                 return self.send_json({"epg_listings": [
                     {"title": b64(progs[i]), "description": b64(progs[i] + " açıklaması"),
                      "start_timestamp": str(now + i * 1800), "stop_timestamp": str(now + (i + 1) * 1800)} for i in range(4)]})
             return self.send_json([])
+        if u.path.startswith("/assets/"):
+            name = os.path.basename(u.path)
+            path = os.path.join(ASSETS, name)
+            if os.path.exists(path):
+                return self.send_file(path)
         parts = u.path.strip("/").split("/")
         if len(parts) == 4 and parts[0] in ("live", "movie", "series"):
             if parts[1] != USER or parts[2] != PASS:
                 self.send_response(403)
                 self.end_headers()
                 return
-            return self.send_file()
+            return self.send_file(VIDEO)
         self.send_response(404)
         self.end_headers()
 
-    def send_file(self):
-        size = os.path.getsize(VIDEO)
+    def send_file(self, path):
+        size = os.path.getsize(path)
         start, end = 0, size - 1
         rng = self.headers.get("Range")
         if rng and rng.startswith("bytes="):
@@ -132,11 +149,11 @@ class H(BaseHTTPRequestHandler):
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         else:
             self.send_response(200)
-        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Type", mimetypes.guess_type(path)[0] or "application/octet-stream")
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(end - start + 1))
         self.end_headers()
-        with open(VIDEO, "rb") as f:
+        with open(path, "rb") as f:
             f.seek(start)
             left = end - start + 1
             try:
