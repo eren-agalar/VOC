@@ -1,0 +1,67 @@
+using VOC.Core.Models;
+
+namespace VOC.Core.Services;
+
+public sealed class SettingsService
+{
+    private readonly string _path;
+
+    public SettingsService(string dir)
+    {
+        _path = Path.Combine(dir, "settings.json");
+        Current = JsonFile.Read<AppSettings>(_path) ?? new AppSettings();
+    }
+
+    public AppSettings Current { get; private set; }
+    public event Action? Changed;
+
+    public void Save()
+    {
+        JsonFile.Write(_path, Current);
+        Changed?.Invoke();
+    }
+
+    public void ResetToDefaults()
+    {
+        Current = new AppSettings();
+        Changed?.Invoke();
+    }
+
+    public string[] BuildLibVlcOptions()
+    {
+        var s = Current;
+        var o = new List<string>
+        {
+            $"--network-caching={s.Network.CachingMs}",
+            $"--live-caching={s.Network.LiveCachingMs}",
+            $"--http-user-agent={s.Network.UserAgent}",
+            $"--subsdec-encoding={s.Subtitle.Encoding}",
+            "--avcodec-hw=" + s.Video.HardwareDecoding switch
+            {
+                HardwareDecoding.D3D11 => "d3d11va",
+                HardwareDecoding.Dxva2 => "dxva2",
+                HardwareDecoding.Off => "none",
+                _ => "any",
+            },
+        };
+        if (s.Subtitle.AutoLoad) o.Add("--sub-autodetect-file"); else o.Add("--no-sub-autodetect-file");
+        if (s.Subtitle.FontSize > 0) o.Add($"--freetype-fontsize={s.Subtitle.FontSize}");
+        o.Add($"--freetype-color={Convert.ToInt32(s.Subtitle.Color.TrimStart('#'), 16)}");
+        o.Add(s.Subtitle.Outline ? "--freetype-outline-thickness=4" : "--freetype-outline-thickness=0");
+        if (!string.IsNullOrWhiteSpace(s.Audio.PreferredLanguage)) o.Add($"--audio-language={s.Audio.PreferredLanguage}");
+        if (!string.IsNullOrWhiteSpace(s.Subtitle.PreferredLanguage)) o.Add($"--sub-language={s.Subtitle.PreferredLanguage}");
+        if (s.Audio.Normalize) o.Add("--audio-filter=normvol");
+        o.Add(s.Video.Deinterlace switch
+        {
+            DeinterlaceMode.Off => "--deinterlace=0",
+            DeinterlaceMode.On => "--deinterlace=1",
+            _ => "--deinterlace=-1",
+        });
+        o.Add($"--deinterlace-mode={s.Video.DeinterlaceMethod}");
+        if (!s.Video.PreventScreenSaver) o.Add("--no-disable-screensaver");
+        o.Add("--no-video-title-show");
+        if (s.Advanced.Logging) o.Add("--verbose=1"); 
+        o.AddRange(s.Advanced.ExtraLibVlcOptions.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        return o.ToArray();
+    }
+}
