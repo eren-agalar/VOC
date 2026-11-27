@@ -1,6 +1,9 @@
+using System.Net.Http;
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using VOC.Core.Models;
+using VOC.Core.Services;
+using VOC.Services;
 
 namespace VOC;
 
@@ -11,22 +14,65 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        LibVLCSharp.Shared.Core.Initialize();
         var sc = new ServiceCollection();
         ConfigureServices(sc);
         Services = sc.BuildServiceProvider();
 
-        var window = new MainWindow(Services);
-        var theme = DevSnapshot.ThemeName == "Light" ? AppTheme.Light : AppTheme.Dark;
+        var settings = Services.GetRequiredService<SettingsService>();
+        var window = Services.GetRequiredService<MainWindow>();
+        var theme = DevSnapshot.ThemeName switch
+        {
+            "Light" => AppTheme.Light,
+            "Dark" => AppTheme.Dark,
+            _ => settings.Current.Interface.Theme,
+        };
         Theme.Apply(theme, window);
+        settings.Changed += () => Theme.Apply(settings.Current.Interface.Theme, window);
         MainWindow = window;
+        if (Environment.GetEnvironmentVariable("VOC_TOPMOST") == "1") window.Topmost = true;
         window.Show();
+        window.OpenStartupArgs(e.Args);
         if (DevSnapshot.Enabled) DevSnapshot.Schedule(window);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (Services != null)
+        {
+            Services.GetRequiredService<PlayerService>().Dispose();
+            Services.GetRequiredService<LibraryStore>().Save();
+        }
+        base.OnExit(e);
     }
 
     private static void ConfigureServices(IServiceCollection sc)
     {
+        var root = AppPaths.Root;
+        sc.AddSingleton(new SettingsService(root));
+        sc.AddSingleton(new ProfileStore(root));
+        sc.AddSingleton(new LibraryStore(root));
+        sc.AddSingleton(sp =>
+        {
+            var s = sp.GetRequiredService<SettingsService>().Current.Network;
+            var http = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = System.Net.DecompressionMethods.All })
+            {
+                Timeout = TimeSpan.FromSeconds(Math.Max(5, s.TimeoutSeconds)),
+            };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd(string.IsNullOrWhiteSpace(s.UserAgent) ? "VOC/1.0" : s.UserAgent);
+            return http;
+        });
+        sc.AddSingleton(sp => new CatalogService(sp.GetRequiredService<HttpClient>(), AppPaths.Cache, sp.GetRequiredService<SettingsService>()));
+        sc.AddSingleton<EpgService>();
+        sc.AddSingleton<AppState>();
+        sc.AddSingleton<PlayerService>();
+        sc.AddSingleton<MainWindow>();
         foreach (var t in typeof(App).Assembly.GetTypes())
+        {
             if (t.Namespace == "VOC.Views" && t.IsSubclassOf(typeof(System.Windows.Controls.Page)))
-                sc.AddTransient(t);
+                sc.AddSingleton(t);
+            else if (t.Namespace == "VOC.ViewModels" && t.IsClass && !t.IsAbstract && t.Name.EndsWith("ViewModel"))
+                sc.AddSingleton(t);
+        }
     }
 }

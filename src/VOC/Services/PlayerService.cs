@@ -1,0 +1,234 @@
+using System.IO;
+using System.Windows;
+using LibVLCSharp.Shared;
+using VOC.Core.Models;
+using VOC.Core.Services;
+
+namespace VOC.Services;
+
+public sealed record TrackInfo(int Id, string Name);
+
+/// <summary>LibVLC MediaPlayer sarmalayıcısı. Tüm olaylar UI thread'ine aktarılır.</summary>
+public sealed class PlayerService : IDisposable
+{
+    private readonly SettingsService _settings;
+    private readonly LibraryStore _library;
+    private string[] _options = [];
+    private LibVLC? _vlc;
+    private Media? _media;
+    private PlayRequest? _current;
+    private readonly System.Windows.Threading.DispatcherTimer _resumeTimer;
+
+    public PlayerService(SettingsService settings, LibraryStore library)
+    {
+        _settings = settings;
+        _library = library;
+        Queue = new PlayQueue { Repeat = settings.Current.Playback.EndOfPlaylist == EndOfPlaylist.Repeat };
+        EnsureEngine();
+        _resumeTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _resumeTimer.Tick += (_, _) => SaveResume();
+        _resumeTimer.Start();
+    }
+
+    public MediaPlayer Player { get; private set; } = null!;
+    public PlayQueue Queue { get; }
+    public PlayRequest? Current => _current;
+    public bool IsLive => _current?.Kind == MediaKind.Live;
+
+    /// <summary>Motor yeniden oluşturulduğunda (ayar değişikliği) VideoView yeniden bağlanmalı.</summary>
+    public event Action? EngineRecreated;
+    public event Action? StateChanged;
+    public event Action<float>? PositionChanged;
+    public event Action<TimeSpan>? TimeChanged;
+    public event Action? TracksChanged;
+    public event Action<string>? Error;
+    public event Action? MediaChanged;
+    /// <summary>Yeni medya başlarken kaldığı yer bulunduysa (konum).</summary>
+    public event Action<TimeSpan>? ResumeAvailable;
+
+    private static void Ui(Action a)
+    {
+        var d = Application.Current?.Dispatcher;
+        if (d == null) return;
+        if (d.CheckAccess()) a(); else d.BeginInvoke(a);
+    }
+
+    private void EnsureEngine()
+    {
+        var opts = _settings.BuildLibVlcOptions();
+        if (_vlc != null && opts.SequenceEqual(_options)) return;
+        var hadPlayer = Player != null;
+        int volume = hadPlayer ? Player!.Volume : _settings.Current.Audio.DefaultVolume;
+        if (hadPlayer)
+        {
+            Player!.Stop();
+            Player.Dispose();
+            _vlc?.Dispose();
+        }
+        _options = opts;
+        try
+        {
+            _vlc = new LibVLC(opts);
+        }
+        catch (Exception)
+        {
+            // Ek parametreler hatalıysa varsayılanlarla dene.
+            _vlc = new LibVLC();
+            Ui(() => Error?.Invoke("Gelişmiş LibVLC parametreleri geçersiz; varsayılanlar kullanılıyor."));
+        }
+        Player = new MediaPlayer(_vlc) { EnableHardwareDecoding = _settings.Current.Video.HardwareDecoding != HardwareDecoding.Off };
+        Player.Volume = volume;
+        Player.Playing += (_, _) => Ui(() => StateChanged?.Invoke());
+        Player.Paused += (_, _) => Ui(() => StateChanged?.Invoke());
+        Player.Stopped += (_, _) => Ui(() => StateChanged?.Invoke());
+        Player.Buffering += (_, _) => { };
+        Player.PositionChanged += (_, e) => Ui(() => PositionChanged?.Invoke(e.Position));
+        Player.TimeChanged += (_, e) => Ui(() => TimeChanged?.Invoke(TimeSpan.FromMilliseconds(e.Time)));
+        Player.ESAdded += (_, _) => Ui(() => TracksChanged?.Invoke());
+        Player.ESDeleted += (_, _) => Ui(() => TracksChanged?.Invoke());
+        Player.ESSelected += (_, _) => Ui(() => TracksChanged?.Invoke());
+        Player.VolumeChanged += (_, _) => Ui(() => StateChanged?.Invoke());
+        Player.Muted += (_, _) => Ui(() => StateChanged?.Invoke());
+        Player.Unmuted += (_, _) => Ui(() => StateChanged?.Invoke());
+        Player.EncounteredError += (_, _) => Ui(() =>
+        {
+            Error?.Invoke(IsLive ? "Yayın açılamadı. Kanal şu an yayında olmayabilir." : "Medya açılamadı.");
+            StateChanged?.Invoke();
+        });
+        Player.EndReached += (_, _) => Ui(OnEndReached);
+        if (hadPlayer) EngineRecreated?.Invoke();
+    }
+
+    private void OnEndReached()
+    {
+        if (_current?.ResumeKey is { } key) _library.ClearResume(key);
+        Queue.Repeat = _settings.Current.Playback.EndOfPlaylist == EndOfPlaylist.Repeat;
+        var next = Queue.Next();
+        if (next != null) Start(next, null);
+        else StateChanged?.Invoke();
+    }
+
+    /// <summary>Tek bir öğeyi çalar (sırayı değiştirir).</summary>
+    public void Play(PlayRequest request, TimeSpan? startAt = null)
+    {
+        Queue.ReplaceWith(request);
+        Start(request, startAt);
+    }
+
+    public void PlayQueueIndex(int index)
+    {
+        if (Queue.JumpTo(index) is { } r) Start(r, null);
+    }
+
+    public void Next() { if (Queue.Next() is { } r) Start(r, null); }
+    public void Previous() { if (Queue.Previous() is { } r) Start(r, null); }
+
+    public void Retry() { if (_current != null) Start(_current, null); }
+
+    private void Start(PlayRequest r, TimeSpan? startAt)
+    {
+        SaveResume();
+        EnsureEngine();
+        _current = r;
+        var old = _media;
+        var uri = r.Url.Contains("://") ? new Uri(r.Url) : new Uri(Path.GetFullPath(r.Url));
+        _media = new Media(_vlc!, uri);
+        var net = _settings.Current.Network;
+        _media.AddOption($":network-caching={(r.Kind == MediaKind.Live ? net.LiveCachingMs : net.CachingMs)}");
+        _media.AddOption($":http-user-agent={net.UserAgent}");
+        _media.AddOption(":http-reconnect");
+        if (startAt is { } s && s > TimeSpan.Zero) _media.AddOption($":start-time={s.TotalSeconds:0}");
+        Player.Play(_media);
+        Player.SetRate((float)_settings.Current.Playback.DefaultRate);
+        ApplyAspect(_settings.Current.Video.AspectRatio);
+        old?.Dispose();
+        MediaChanged?.Invoke();
+
+        if (startAt == null && _settings.Current.Playback.Resume && r.ResumeKey is { } key && _library.GetResume(key) is { } pos)
+            ResumeAvailable?.Invoke(pos);
+    }
+
+    public void SeekTo(TimeSpan t) { if (Player.IsSeekable) Player.Time = (long)t.TotalMilliseconds; }
+
+    public void TogglePause()
+    {
+        if (Player.IsPlaying) Player.Pause();
+        else if (Player.State is VLCState.Paused) Player.Play();
+        else if (_current != null) Start(_current, null);
+    }
+
+    public void Stop()
+    {
+        SaveResume();
+        Player.Stop();
+    }
+
+    public void Seek(TimeSpan delta)
+    {
+        if (!Player.IsSeekable) return;
+        var t = Math.Max(0, Player.Time + (long)delta.TotalMilliseconds);
+        if (Player.Length > 0) t = Math.Min(t, Player.Length - 500);
+        Player.Time = t;
+    }
+
+    public void SeekFraction(double f) { if (Player.IsSeekable) Player.Position = (float)Math.Clamp(f, 0, 1); }
+
+    public int MaxVolume => _settings.Current.Audio.MaxVolume;
+
+    public void SetVolume(int v) => Player.Volume = Math.Clamp(v, 0, MaxVolume);
+    public void ChangeVolume(int delta) => SetVolume(Player.Volume + delta);
+    public void ToggleMute() => Player.Mute = !Player.Mute;
+    public void SetRate(double rate) => Player.SetRate((float)rate);
+
+    public IReadOnlyList<TrackInfo> AudioTracks => Player.AudioTrackDescription.Select(t => new TrackInfo(t.Id, t.Name ?? $"Kanal {t.Id}")).ToList();
+    public IReadOnlyList<TrackInfo> SubtitleTracks => Player.SpuDescription.Select(t => new TrackInfo(t.Id, t.Id == -1 ? "Kapalı" : t.Name ?? $"Altyazı {t.Id}")).ToList();
+    public int CurrentAudioTrack => Player.AudioTrack;
+    public int CurrentSubtitleTrack => Player.Spu;
+    public void SetAudioTrack(int id) => Player.SetAudioTrack(id);
+    public void SetSubtitleTrack(int id) => Player.SetSpu(id);
+
+    public bool LoadSubtitle(string path)
+        => Player.AddSlave(MediaSlaveType.Subtitle, new Uri(Path.GetFullPath(path)).AbsoluteUri, true);
+
+    public void ApplyAspect(AspectRatio a)
+    {
+        Player.Scale = 0;
+        Player.AspectRatio = a switch
+        {
+            AspectRatio.R16x9 => "16:9",
+            AspectRatio.R4x3 => "4:3",
+            AspectRatio.R21x9 => "21:9",
+            _ => null,
+        };
+        if (a == AspectRatio.Fill && Player.Media != null)
+        {
+            // pencereyi doldur: oranı pencereye göre ayarla (VideoView boyutu PlayerPage'de verilir)
+            Player.AspectRatio = FillAspect;
+        }
+    }
+
+    /// <summary>"Doldur" modu için PlayerPage'in güncel en-boy oranı ("1280:720").</summary>
+    public string? FillAspect { get; set; }
+
+    public void SaveResume()
+    {
+        if (_current?.ResumeKey is not { } key || Player == null || !_settings.Current.Playback.Resume) return;
+        var len = TimeSpan.FromMilliseconds(Math.Max(0, Player.Length));
+        var pos = TimeSpan.FromMilliseconds(Math.Max(0, Player.Time));
+        if (ResumePolicy.ShouldSave(pos, len)) _library.SaveResume(key, pos);
+        else if (len > TimeSpan.Zero && pos >= len - TimeSpan.FromSeconds(60)) _library.ClearResume(key);
+    }
+
+    public bool TakeSnapshot(string path) => Player.TakeSnapshot(0, path, 0, 0);
+
+    public void Dispose()
+    {
+        SaveResume();
+        _library.Save();
+        _resumeTimer.Stop();
+        Player?.Stop();
+        Player?.Dispose();
+        _media?.Dispose();
+        _vlc?.Dispose();
+    }
+}
