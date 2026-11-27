@@ -13,7 +13,15 @@
     <Company>VOC</Company>
     <Copyright>Copyright (c) 2026 VOC contributors (MIT)</Copyright>
     <Version>1.0.0</Version>
+    <!-- Yalnız 64 bit LibVLC kopyalansın -->
+    <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
+    <VlcWindowsArm64Enabled>false</VlcWindowsArm64Enabled>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 
   <ItemGroup>
     <Resource Include="Assets\voc.png" />
