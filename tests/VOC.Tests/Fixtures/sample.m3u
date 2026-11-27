@@ -1,0 +1,16 @@
+﻿#EXTM3U url-tvg="http://epg.example.com/guide.xml.gz"
+#EXTINF:-1 tvg-id="trt1.tr" tvg-name="TRT 1" tvg-logo="http://logo/trt1.png" group-title="Ulusal",TRT 1 HD
+http://srv.example.com:8080/live/u/p/101.ts
+#EXTINF:-1 tvg-id="haber" group-title="Haber",Haber, Gündem ve Analiz
+http://srv.example.com:8080/live/u/p/102.ts
+#EXTINF:-1 tvg-logo=http://logo/x.png,Grupsuz Kanal
+#EXTGRP:Belgesel
+http://srv.example.com/live/u/p/103.m3u8
+#EXTINF:-1 group-title="Filmler",Inception (2010)
+http://srv.example.com/movie/u/p/5001.mkv
+#EXTINF:-1 group-title="Diziler",Dizi S01 E01
+http://srv.example.com/series/u/p/7001.mp4
+http://srv.example.com/orphan.ts
+#EXTINF:-1,Hiç Grubu Yok
+
+http://srv.example.com/live/u/p/104.ts
