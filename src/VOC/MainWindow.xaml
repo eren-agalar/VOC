@@ -15,7 +15,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <ui:NavigationView x:Name="RootNavigation" Grid.Row="1"
+        <ui:NavigationView x:Name="RootNavigation" x:FieldModifier="public" Grid.Row="1"
                            PaneDisplayMode="Left" IsBackButtonVisible="Collapsed"
                            OpenPaneLength="210" IsPaneToggleVisible="True">
             <ui:NavigationView.MenuItems>

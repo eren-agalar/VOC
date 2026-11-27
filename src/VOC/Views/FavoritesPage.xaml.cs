@@ -7,5 +7,6 @@ public partial class FavoritesPage : Page
     public FavoritesPage()
     {
         InitializeComponent();
+        Library.Init(true);
     }
 }

@@ -7,5 +7,6 @@ public partial class RecentsPage : Page
     public RecentsPage()
     {
         InitializeComponent();
+        Library.Init(false);
     }
 }

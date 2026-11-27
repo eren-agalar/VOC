@@ -1,0 +1,155 @@
+"""Geliştirme için sahte Xtream Codes sunucusu.
+
+Kullanım: python tools/fake_xtream.py <ornek_video.mp4> [port]
+Kullanıcı: demo / demo123. Tüm yayınlar verilen video dosyasını döndürür.
+"""
+import base64
+import json
+import os
+import sys
+import time
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
+
+VIDEO = sys.argv[1]
+PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8765
+USER, PASS = "demo", "demo123"
+
+LIVE_CATS = [("1", "Ulusal"), ("2", "Haber"), ("3", "Spor"), ("4", "Belgesel"), ("5", "Çocuk")]
+LIVE_NAMES = {
+    "1": ["TRT 1 HD", "Show TV", "Star TV", "ATV", "Kanal D", "NOW", "TV8"],
+    "2": ["Haber Global", "CNN Türk", "NTV", "TRT Haber", "Habertürk"],
+    "3": ["Spor Smart", "TRT Spor", "A Spor", "Eurosport 1"],
+    "4": ["National Geo", "Discovery", "TRT Belgesel"],
+    "5": ["Minika", "TRT Çocuk", "Cartoon"],
+}
+VOD_CATS = [("10", "Aksiyon"), ("11", "Komedi"), ("12", "Bilim Kurgu")]
+SERIES_CATS = [("20", "Dram"), ("21", "Komedi")]
+
+
+def live_streams():
+    out, sid = [], 100
+    for cid, names in LIVE_NAMES.items():
+        for n in names:
+            sid += 1
+            out.append({"num": sid - 100, "name": n, "stream_type": "live", "stream_id": sid,
+                        "stream_icon": "", "epg_channel_id": f"ch{sid}", "category_id": cid})
+    return out
+
+
+def vod_streams():
+    titles = ["Yıldızlararası Yolculuk", "Son Görev", "Gülme Krizi", "Kırmızı Şehir", "Gece Treni", "Uzak Gezegen",
+              "Mavi Kuş", "Sessiz Sokak", "Büyük Kaçış", "Komşular", "Zaman Makinesi", "Ada"]
+    return [{"num": i, "name": t, "stream_id": 5000 + i, "stream_icon": "", "rating": round(6 + (i % 4) * 0.7, 1),
+             "category_id": VOD_CATS[i % 3][0], "container_extension": "mp4", "added": "1700000000"}
+            for i, t in enumerate(titles)]
+
+
+def series():
+    return [{"num": i, "name": n, "series_id": 7000 + i, "cover": "", "plot": f"{n} dizisinin özeti.",
+             "releaseDate": f"20{18 + i}-01-01", "rating": str(7 + i * 0.3), "category_id": SERIES_CATS[i % 2][0]}
+            for i, n in enumerate(["Kayıp Şehir", "Mahalle", "Kuzey Rüzgarı", "Aile Meselesi"])]
+
+
+def b64(s):
+    return base64.b64encode(s.encode("utf-8")).decode()
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send_json(self, obj):
+        data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        if u.path == "/player_api.php":
+            if q.get("username") != USER or q.get("password") != PASS:
+                return self.send_json({"user_info": {"auth": 0}})
+            a = q.get("action")
+            if a is None:
+                return self.send_json({"user_info": {"username": USER, "auth": 1, "status": "Active",
+                                                     "exp_date": str(int(time.time()) + 86400 * 90),
+                                                     "active_cons": "0", "max_connections": "2", "is_trial": "0"},
+                                       "server_info": {"url": "127.0.0.1", "port": str(PORT)}})
+            if a == "get_live_categories":
+                return self.send_json([{"category_id": c, "category_name": n, "parent_id": 0} for c, n in LIVE_CATS])
+            if a == "get_vod_categories":
+                return self.send_json([{"category_id": c, "category_name": n, "parent_id": 0} for c, n in VOD_CATS])
+            if a == "get_series_categories":
+                return self.send_json([{"category_id": c, "category_name": n, "parent_id": 0} for c, n in SERIES_CATS])
+            if a == "get_live_streams":
+                return self.send_json(live_streams())
+            if a == "get_vod_streams":
+                return self.send_json(vod_streams())
+            if a == "get_series":
+                return self.send_json(series())
+            if a == "get_vod_info":
+                return self.send_json({"info": {"plot": "Sahte sunucudan gelen film özeti. Uzun bir yolculuğun hikâyesi.",
+                                                "genre": "Macera", "releasedate": "2021-05-01", "rating": "7.8",
+                                                "duration": "01:52:00", "director": "Ayşe Yönetmen", "cast": "Ali Oyuncu, Zeynep Oyuncu"},
+                                       "movie_data": {"stream_id": q.get("vod_id"), "container_extension": "mp4"}})
+            if a == "get_series_info":
+                sid = int(q.get("series_id", "7000"))
+                eps = {str(s): [{"id": f"{sid}{s}{e:02d}", "episode_num": e, "title": f"{s}. Sezon {e}. Bölüm",
+                                 "container_extension": "mp4", "season": s, "info": {}} for e in range(1, 7)]
+                       for s in (1, 2)}
+                return self.send_json({"info": {"name": "Dizi", "plot": "Sahte dizi özeti.", "genre": "Dram",
+                                                "releaseDate": "2020-01-01", "rating": "8.1"}, "episodes": eps})
+            if a == "get_short_epg":
+                now = int(time.time()) // 1800 * 1800
+                progs = ["Ana Haber", "Gündem", "Belgesel Kuşağı", "Akşam Filmi"]
+                return self.send_json({"epg_listings": [
+                    {"title": b64(progs[i]), "description": b64(progs[i] + " açıklaması"),
+                     "start_timestamp": str(now + i * 1800), "stop_timestamp": str(now + (i + 1) * 1800)} for i in range(4)]})
+            return self.send_json([])
+        parts = u.path.strip("/").split("/")
+        if len(parts) == 4 and parts[0] in ("live", "movie", "series"):
+            if parts[1] != USER or parts[2] != PASS:
+                self.send_response(403)
+                self.end_headers()
+                return
+            return self.send_file()
+        self.send_response(404)
+        self.end_headers()
+
+    def send_file(self):
+        size = os.path.getsize(VIDEO)
+        start, end = 0, size - 1
+        rng = self.headers.get("Range")
+        if rng and rng.startswith("bytes="):
+            a, _, b = rng[6:].partition("-")
+            start = int(a) if a else 0
+            end = int(b) if b else size - 1
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        else:
+            self.send_response(200)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.end_headers()
+        with open(VIDEO, "rb") as f:
+            f.seek(start)
+            left = end - start + 1
+            try:
+                while left > 0:
+                    chunk = f.read(min(65536, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+            except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError):
+                pass
+
+
+if __name__ == "__main__":
+    print(f"Sahte Xtream: http://127.0.0.1:{PORT}  kullanıcı {USER} / {PASS}", flush=True)
+    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

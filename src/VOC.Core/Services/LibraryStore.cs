@@ -54,6 +54,12 @@ public sealed class LibraryStore
 
     public IReadOnlyList<MediaItem> Recents(Guid profile) => Get(_m.Recents, profile);
 
+    public void RemoveRecent(Guid profile, string itemId)
+    {
+        Get(_m.Recents, profile).RemoveAll(x => x.Id == itemId);
+        Changed?.Invoke();
+    }
+
     public void RemoveProfile(Guid profile)
     {
         _m.Favorites.Remove(profile);

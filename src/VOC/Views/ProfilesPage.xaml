@@ -3,8 +3,109 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+      ScrollViewer.CanContentScroll="False"
       Title="Listeler">
-    <Grid Margin="24">
-        <ui:TextBlock FontTypography="Title" Text="Listeler" />
+    <Grid Margin="20,12,20,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,12">
+            <ui:Button DockPanel.Dock="Right" Content="Yeni liste" Icon="{ui:SymbolIcon Add24}" Appearance="Primary" Click="New_Click" />
+            <ui:TextBlock FontTypography="Title" Text="Listeler" />
+        </DockPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="440" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Kayıtlı listeler -->
+            <Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="ProfileList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border CornerRadius="10" Padding="16,12" Margin="0,0,0,8" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderThickness="2" BorderBrush="{Binding Border}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <ui:Button Content="Etkinleştir" Appearance="Primary" Click="Activate_Click" Margin="4,0" Visibility="{Binding ActivateVisibility}" />
+                                        <ui:Button Icon="{ui:SymbolIcon ArrowSync24}" ToolTip="Yenile" Click="Refresh_Click" Margin="4,0" Visibility="{Binding ActiveVisibility}" />
+                                        <ui:Button Icon="{ui:SymbolIcon Edit24}" ToolTip="Düzenle" Click="Edit_Click" Margin="4,0" />
+                                        <ui:Button Icon="{ui:SymbolIcon Delete24}" ToolTip="Sil" Click="Delete_Click" Margin="4,0" />
+                                    </StackPanel>
+                                    <Border DockPanel.Dock="Left" Width="44" Height="44" CornerRadius="22" Background="{StaticResource VocGradient}" Margin="0,0,14,0">
+                                        <ui:SymbolIcon Symbol="{Binding Icon}" Foreground="White" FontSize="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" />
+                                            <Border CornerRadius="4" Padding="6,1" Margin="10,0,0,0" Background="{StaticResource VocGradient}" Visibility="{Binding ActiveVisibility}">
+                                                <TextBlock Text="ETKİN" Foreground="White" FontSize="11" FontWeight="SemiBold" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Detail}" Opacity="0.65" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                        <TextBlock Text="{Binding Status}" Opacity="0.85" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                   Visibility="{Binding Status, Converter={StaticResource NullToCollapsed}}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                </ScrollViewer>
+                <StackPanel x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <ui:SymbolIcon Symbol="List24" FontSize="48" Foreground="{StaticResource VocAccent}" HorizontalAlignment="Center" />
+                    <TextBlock Text="Henüz liste yok" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,4" />
+                    <TextBlock Text="Sağdaki formdan M3U adresinizi ya da Xtream hesabınızı ekleyin." Opacity="0.7" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Form -->
+            <Border Grid.Column="1" Margin="16,0,0,0" CornerRadius="10" Padding="20" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" VerticalAlignment="Top">
+                <StackPanel>
+                    <TextBlock x:Name="FormTitle" Text="Yeni liste" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12" />
+                    <TextBlock Text="Ad" Margin="0,0,0,4" />
+                    <ui:TextBox x:Name="NameBox" PlaceholderText="Örn. Evdeki IPTV" />
+                    <TextBlock Text="Tür" Margin="0,12,0,4" />
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="KindXtream" Content="Xtream API" GroupName="pk" IsChecked="True" Checked="Kind_Checked" Margin="0,0,16,0" />
+                        <RadioButton x:Name="KindM3u" Content="M3U adresi / dosyası" GroupName="pk" Checked="Kind_Checked" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="XtreamFields" Margin="0,8,0,0">
+                        <TextBlock Text="Sunucu adresi" Margin="0,4,0,4" />
+                        <ui:TextBox x:Name="ServerBox" PlaceholderText="http://sunucu.com:8080" />
+                        <TextBlock Text="Kullanıcı adı" Margin="0,10,0,4" />
+                        <ui:TextBox x:Name="UserBox" />
+                        <TextBlock Text="Şifre" Margin="0,10,0,4" />
+                        <ui:PasswordBox x:Name="PassBox" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="M3uFields" Margin="0,8,0,0" Visibility="Collapsed">
+                        <TextBlock Text="M3U adresi ya da dosya yolu" Margin="0,4,0,4" />
+                        <DockPanel>
+                            <ui:Button DockPanel.Dock="Right" Content="Dosya seç" Margin="8,0,0,0" Click="Browse_Click" />
+                            <ui:TextBox x:Name="UrlBox" PlaceholderText="http://sunucu.com/get.php?username=…&amp;type=m3u_plus" />
+                        </DockPanel>
+                    </StackPanel>
+
+                    <TextBlock Text="Şifre bu bilgisayarda Windows hesabınıza bağlı olarak şifrelenmiş saklanır." FontSize="12" Opacity="0.55"
+                               TextWrapping="Wrap" Margin="0,10,0,0" />
+
+                    <Border x:Name="ResultBox" CornerRadius="6" Padding="10,8" Margin="0,14,0,0" Visibility="Collapsed">
+                        <TextBlock x:Name="ResultText" TextWrapping="Wrap" />
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                        <ui:Button x:Name="SaveButton" Content="Kaydet ve etkinleştir" Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Click="Save_Click" />
+                        <ui:Button x:Name="TestButton" Content="Bağlantıyı test et" Margin="8,0,0,0" Click="Test_Click" />
+                        <ui:ProgressRing x:Name="Busy" IsIndeterminate="True" Width="20" Height="20" Margin="12,0,0,0" Visibility="Collapsed" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </Page>

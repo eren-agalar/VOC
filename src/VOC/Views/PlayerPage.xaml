@@ -4,6 +4,7 @@
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+      ScrollViewer.CanContentScroll="False"
       Title="Oynatıcı">
     <Page.Resources>
         <Style x:Key="OverlayButton" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">

@@ -32,7 +32,7 @@ public partial class PlayerPage : Page
         _state = state;
         InitializeComponent();
 
-        Video.Loaded += (_, _) => Video.MediaPlayer ??= _player.Player;
+        IsVisibleChanged += (_, e) => { if ((bool)e.NewValue) _player.MoveVideoTo(Video); };
         Video.LayoutUpdated += (_, _) => QueueOverlaySync();
         Loaded += (_, _) =>
         {
@@ -49,7 +49,6 @@ public partial class PlayerPage : Page
             t.Tick += (_, _) => { t.Stop(); SyncOverlayWindow(); };
             t.Start();
         };
-        _player.EngineRecreated += () => Video.MediaPlayer = _player.Player;
         _player.StateChanged += UpdateState;
         _player.MediaChanged += OnMediaChanged;
         _player.PositionChanged += p => { if (!_seekDragging) SeekBar.Value = p * SeekBar.Maximum; };

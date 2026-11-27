@@ -15,6 +15,12 @@ public partial class App : Application
     {
         base.OnStartup(e);
         LibVLCSharp.Shared.Core.Initialize();
+        if (Environment.GetEnvironmentVariable("VOC_BINDING_TRACE") is { Length: > 0 } trace)
+        {
+            System.Diagnostics.PresentationTraceSources.DataBindingSource.Listeners.Add(new System.Diagnostics.TextWriterTraceListener(trace));
+            System.Diagnostics.PresentationTraceSources.DataBindingSource.Switch.Level = System.Diagnostics.SourceLevels.Warning;
+            System.Diagnostics.Trace.AutoFlush = true;
+        }
         var sc = new ServiceCollection();
         ConfigureServices(sc);
         Services = sc.BuildServiceProvider();
@@ -34,6 +40,7 @@ public partial class App : Application
         window.Show();
         window.OpenStartupArgs(e.Args);
         if (DevSnapshot.Enabled) DevSnapshot.Schedule(window);
+        else _ = DevSnapshot.RunStepsAsync(window);
     }
 
     protected override void OnExit(ExitEventArgs e)

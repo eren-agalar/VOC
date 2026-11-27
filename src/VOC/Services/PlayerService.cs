@@ -46,6 +46,26 @@ public sealed class PlayerService : IDisposable
     /// <summary>Yeni medya başlarken kaldığı yer bulunduysa (konum).</summary>
     public event Action<TimeSpan>? ResumeAvailable;
 
+    private Task _chain = Task.CompletedTask;
+    private readonly object _chainLock = new();
+
+    /// <summary>
+    /// Engelleyici LibVLC çağrılarını (Stop, medya değiştirme) arka planda sırayla çalıştırır.
+    /// UI thread'inde çağrılırsa video çıkışı pencere mesajı beklerken kilitlenme olur.
+    /// </summary>
+    private Task Enqueue(Action a)
+    {
+        lock (_chainLock)
+        {
+            _chain = _chain.ContinueWith(_ =>
+            {
+                try { a(); }
+                catch (Exception e) { Ui(() => Error?.Invoke("Oynatma hatası: " + e.Message)); }
+            }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            return _chain;
+        }
+    }
+
     private static void Ui(Action a)
     {
         var d = Application.Current?.Dispatcher;
@@ -61,9 +81,10 @@ public sealed class PlayerService : IDisposable
         int volume = hadPlayer ? Player!.Volume : _settings.Current.Audio.DefaultVolume;
         if (hadPlayer)
         {
-            Player!.Stop();
-            Player.Dispose();
-            _vlc?.Dispose();
+            var oldPlayer = Player!;
+            var oldVlc = _vlc;
+            if (BoundView != null) BoundView.MediaPlayer = null;
+            Enqueue(() => { oldPlayer.Stop(); oldPlayer.Dispose(); oldVlc?.Dispose(); });
         }
         _options = opts;
         try
@@ -96,7 +117,11 @@ public sealed class PlayerService : IDisposable
             StateChanged?.Invoke();
         });
         Player.EndReached += (_, _) => Ui(OnEndReached);
-        if (hadPlayer) EngineRecreated?.Invoke();
+        if (hadPlayer)
+        {
+            if (BoundView != null) BoundView.MediaPlayer = Player;
+            EngineRecreated?.Invoke();
+        }
     }
 
     private void OnEndReached()
@@ -138,10 +163,17 @@ public sealed class PlayerService : IDisposable
         _media.AddOption($":http-user-agent={net.UserAgent}");
         _media.AddOption(":http-reconnect");
         if (startAt is { } s && s > TimeSpan.Zero) _media.AddOption($":start-time={s.TotalSeconds:0}");
-        Player.Play(_media);
-        Player.SetRate((float)_settings.Current.Playback.DefaultRate);
-        ApplyAspect(_settings.Current.Video.AspectRatio);
-        old?.Dispose();
+        var media = _media;
+        var player = Player;
+        var rate = (float)_settings.Current.Playback.DefaultRate;
+        var aspect = _settings.Current.Video.AspectRatio;
+        Enqueue(() =>
+        {
+            player.Play(media);
+            player.SetRate(rate);
+            old?.Dispose();
+        });
+        ApplyAspect(aspect);
         MediaChanged?.Invoke();
 
         if (startAt == null && _settings.Current.Playback.Resume && r.ResumeKey is { } key && _library.GetResume(key) is { } pos)
@@ -160,7 +192,8 @@ public sealed class PlayerService : IDisposable
     public void Stop()
     {
         SaveResume();
-        Player.Stop();
+        var p = Player;
+        Enqueue(p.Stop);
     }
 
     public void Seek(TimeSpan delta)
@@ -219,6 +252,39 @@ public sealed class PlayerService : IDisposable
         else if (len > TimeSpan.Zero && pos >= len - TimeSpan.FromSeconds(60)) _library.ClearResume(key);
     }
 
+    /// <summary>Görüntünün çizildiği VideoView.</summary>
+    public LibVLCSharp.WPF.VideoView? BoundView { get; private set; }
+
+    /// <summary>
+    /// Görüntüyü başka bir VideoView'a taşır. LibVLC çizim penceresini oynatma sırasında değiştiremediği için
+    /// çalan medya hedef yüklendikten sonra kaldığı yerden yeniden başlatılır.
+    /// </summary>
+    public void MoveVideoTo(LibVLCSharp.WPF.VideoView target)
+    {
+        if (BoundView == target && target.MediaPlayer == Player) return;
+        var restart = _current != null && (Player.IsPlaying || Player.State is VLCState.Opening or VLCState.Buffering or VLCState.Paused);
+        var wasPaused = Player.State == VLCState.Paused;
+        var at = !IsLive && Player.Time > 0 ? TimeSpan.FromMilliseconds(Player.Time) : (TimeSpan?)null;
+        if (restart) { var p = Player; Enqueue(p.Stop); }
+        if (BoundView != null && BoundView != target) BoundView.MediaPlayer = null;
+        BoundView = target;
+        target.MediaPlayer = Player;
+        if (!restart) return;
+        var req = _current!;
+        void Go()
+        {
+            Start(req, at ?? TimeSpan.Zero);
+            if (wasPaused) { var p = Player; Enqueue(() => p.SetPause(true)); }
+        }
+        if (target.IsLoaded) Ui(Go);
+        else
+        {
+            RoutedEventHandler? h = null;
+            h = (_, _) => { target.Loaded -= h; Go(); };
+            target.Loaded += h;
+        }
+    }
+
     public bool TakeSnapshot(string path) => Player.TakeSnapshot(0, path, 0, 0);
 
     public void Dispose()
@@ -226,9 +292,10 @@ public sealed class PlayerService : IDisposable
         SaveResume();
         _library.Save();
         _resumeTimer.Stop();
-        Player?.Stop();
-        Player?.Dispose();
-        _media?.Dispose();
-        _vlc?.Dispose();
+        var p = Player;
+        var m = _media;
+        var v = _vlc;
+        // Kapanışta kilitlenmeyi önlemek için en fazla 2 sn bekle.
+        Enqueue(() => { p?.Stop(); p?.Dispose(); m?.Dispose(); v?.Dispose(); }).Wait(TimeSpan.FromSeconds(2));
     }
 }

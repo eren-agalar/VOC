@@ -1,3 +1,4 @@
+using System.Windows.Controls;
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
@@ -15,8 +16,37 @@ internal static class DevSnapshot
     public static string? Page => Environment.GetEnvironmentVariable("VOC_SNAPSHOT_PAGE");
     public static string? ThemeName => Environment.GetEnvironmentVariable("VOC_SNAPSHOT_THEME");
 
+    /// <summary>VOC_TEST_STEPS: ';' ile ayrılmış adımlar (live N, watch, movie N, series N, episode N, nav Sayfa, wait S).</summary>
+    public static async Task RunStepsAsync(Window window)
+    {
+        var steps = Environment.GetEnvironmentVariable("VOC_TEST_STEPS");
+        if (string.IsNullOrWhiteSpace(steps)) return;
+        var sp = App.Services;
+        T Get<T>() where T : notnull => Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<T>(sp);
+        var mw = (MainWindow)window;
+        foreach (var raw in steps.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = raw.Split(' ', 2);
+            var arg = parts.Length > 1 ? parts[1] : "";
+            int.TryParse(arg, out var n);
+            switch (parts[0])
+            {
+                case "wait": await Task.Delay(TimeSpan.FromSeconds(double.Parse(arg, System.Globalization.CultureInfo.InvariantCulture))); break;
+                case "nav": mw.RootNavigation.Navigate(Type.GetType($"VOC.Views.{arg}")!); break;
+                case "live": { var vm = Get<ViewModels.LiveTvViewModel>(); vm.SelectedItem = vm.Items[n]; break; }
+                case "movie": { var vm = Get<ViewModels.MoviesViewModel>(); vm.SelectedItem = vm.Items[n]; break; }
+                case "series": { var vm = Get<ViewModels.SeriesViewModel>(); vm.SelectedItem = vm.Items[n]; break; }
+                case "search": { var vm = Get<ViewModels.LiveTvViewModel>(); vm.Search = arg; break; }
+                case "watch": typeof(Views.LiveTvPage).GetMethod("Watch", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(Get<Views.LiveTvPage>(), null); break;
+                case "key": mw.Player.Execute(Enum.Parse<Core.Services.PlayerAction>(arg)); break;
+            }
+            await Task.Delay(150);
+        }
+    }
+
     public static void Schedule(Window window)
     {
+        _ = RunStepsAsync(window);
         var path = Path.GetFullPath(Environment.GetEnvironmentVariable("VOC_SNAPSHOT")!);
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(double.TryParse(Environment.GetEnvironmentVariable("VOC_SNAPSHOT_DELAY"), out var d) ? d : 2.5) };
         timer.Tick += (_, _) =>
@@ -59,6 +89,21 @@ internal static class DevSnapshot
                 }
             }
             bmp.Render(layer);
+            var dump = new System.Text.StringBuilder();
+            void Walk(DependencyObject d, int depth)
+            {
+                if (depth > 40) return;
+                if (d is FrameworkElement fe && fe.Name == "DetailPanel")
+                {
+                    dump.AppendLine($"DetailPanel dc={fe.DataContext?.GetType().Name} h={fe.ActualHeight}");
+                    foreach (var ch in LogicalTreeHelper.GetChildren(fe).OfType<FrameworkElement>())
+                        foreach (var c2 in LogicalTreeHelper.GetChildren(ch).OfType<FrameworkElement>())
+                            dump.AppendLine($"  {c2.GetType().Name} fg={(c2 as TextBlock)?.Foreground} op={c2.Opacity} vis={c2.Visibility} dc={c2.DataContext?.GetType().Name} actual={c2.ActualWidth}x{c2.ActualHeight}");
+                }
+                for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++) Walk(VisualTreeHelper.GetChild(d, i), depth + 1);
+            }
+            Walk(el, 0);
+            File.WriteAllText(path + ".dump.txt", dump.ToString());
             File.WriteAllText(path + ".state.txt",
                 $"state={player.Player.State} playing={player.Player.IsPlaying} time={player.Player.Time} length={player.Player.Length} " +
                 $"video={player.Player.VideoTrackCount} audio={player.Player.AudioTrackCount} title={player.Current?.Title}" + NL +
