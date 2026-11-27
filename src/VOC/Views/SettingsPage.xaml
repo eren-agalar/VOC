@@ -2,10 +2,293 @@
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:vm="clr-namespace:VOC.ViewModels"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
       ScrollViewer.CanContentScroll="False"
       Title="Ayarlar">
-    <Grid Margin="24">
-        <ui:TextBlock FontTypography="Title" Text="Ayarlar" />
+    <Page.Resources>
+        <!-- Ayar satırı: solda başlık+açıklama, sağda denetim -->
+        <Style x:Key="Row" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+        <Style x:Key="RowTitle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style x:Key="RowHint" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Opacity" Value="0.65" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style x:Key="Combo" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="Width" Value="220" />
+            <Setter Property="DisplayMemberPath" Value="Label" />
+            <Setter Property="SelectedValuePath" Value="Value" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+    </Page.Resources>
+
+    <Grid Margin="20,12,20,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ui:TextBlock FontTypography="Title" Text="Ayarlar" Margin="0,0,0,12" />
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="210" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Bölümler -->
+            <Border CornerRadius="8" Padding="4" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <ListBox x:Name="Sections" Background="Transparent" BorderThickness="0" SelectionChanged="Sections_SelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="18" Margin="0,0,10,0" />
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <ScrollViewer x:Name="Scroller" Grid.Column="1" Margin="16,0,0,0" VerticalScrollBarVisibility="Auto" DataContext="{Binding Draft}">
+                <StackPanel x:Name="Panels" Margin="0,0,8,0">
+
+                    <!-- Arayüz -->
+                    <StackPanel x:Name="PanelInterface">
+                        <TextBlock Text="Arayüz" Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.Themes}"
+                                      SelectedValue="{Binding Interface.Theme}" SelectionChanged="Theme_SelectionChanged" />
+                            <StackPanel><TextBlock Text="Tema" Style="{StaticResource RowTitle}" /><TextBlock Text="Koyu, açık ya da Windows ayarını izle" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.HideSeconds}" SelectedValue="{Binding Interface.HideControlsSeconds}" />
+                            <StackPanel><TextBlock Text="Kontrol çubuğunu gizle" Style="{StaticResource RowTitle}" /><TextBlock Text="Fare hareketsiz kaldığında oynatıcı denetimleri bu süre sonra gizlenir" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Interface.SingleInstance}" />
+                            <StackPanel><TextBlock Text="Tek pencere" Style="{StaticResource RowTitle}" /><TextBlock Text="Açık bir VOC varken yeni açılan dosyalar mevcut pencerede oynatılır" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Interface.RememberLastPage}" />
+                            <StackPanel><TextBlock Text="Son sayfayı hatırla" Style="{StaticResource RowTitle}" /><TextBlock Text="Açılışta en son kullanılan bölüm gösterilir" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Interface.FitWindowToVideo}" />
+                            <StackPanel><TextBlock Text="Pencereyi videoya uydur" Style="{StaticResource RowTitle}" /><TextBlock Text="Yerel bir video açıldığında pencere video boyutuna göre ayarlanır" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                    </StackPanel>
+
+                    <!-- Video -->
+                    <StackPanel x:Name="PanelVideo" Margin="0,18,0,0">
+                        <TextBlock Text="Video" Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.HwDecoding}" SelectedValue="{Binding Video.HardwareDecoding}" />
+                            <StackPanel><TextBlock Text="Donanım hızlandırma" Style="{StaticResource RowTitle}" /><TextBlock Text="Görüntü çözme işini ekran kartına verir; sorun yaşarsanız kapatın" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.Aspects}" SelectedValue="{Binding Video.AspectRatio}" />
+                            <StackPanel><TextBlock Text="Varsayılan en-boy oranı" Style="{StaticResource RowTitle}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <ComboBox Style="{StaticResource Combo}" Width="140" ItemsSource="{x:Static vm:SettingsViewModel.Deinterlaces}" SelectedValue="{Binding Video.Deinterlace}" Margin="0,0,8,0" />
+                                <ComboBox Style="{StaticResource Combo}" Width="120" ItemsSource="{x:Static vm:SettingsViewModel.DeinterlaceMethods}" SelectedValue="{Binding Video.DeinterlaceMethod}" />
+                            </StackPanel>
+                            <StackPanel><TextBlock Text="Deinterlace (taramalı görüntü düzeltme)" Style="{StaticResource RowTitle}" /><TextBlock Text="Canlı yayınlardaki tarak görüntüsünü giderir" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Video.PreventScreenSaver}" />
+                            <StackPanel><TextBlock Text="Ekran koruyucuyu engelle" Style="{StaticResource RowTitle}" /><TextBlock Text="Video oynarken ekran kararmaz" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                    </StackPanel>
+
+                    <!-- Ses -->
+                    <StackPanel x:Name="PanelAudio" Margin="0,18,0,0">
+                        <TextBlock Text="Ses" Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Slider Width="180" Minimum="0" Maximum="100" Value="{Binding Audio.DefaultVolume}" IsSnapToTickEnabled="True" TickFrequency="5" />
+                                <TextBlock Text="{Binding Audio.DefaultVolume, StringFormat=%{0}}" Width="44" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel><TextBlock Text="Varsayılan ses seviyesi" Style="{StaticResource RowTitle}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.MaxVolumes}" SelectedValue="{Binding Audio.MaxVolume}" />
+                            <StackPanel><TextBlock Text="Ses yükseltme sınırı" Style="{StaticResource RowTitle}" /><TextBlock Text="%100'ün üstü sesi yükseltir ama bozulmaya yol açabilir" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.Languages}" SelectedValue="{Binding Audio.PreferredLanguage}" />
+                            <StackPanel><TextBlock Text="Tercih edilen ses dili" Style="{StaticResource RowTitle}" /><TextBlock Text="Birden çok ses kanalı varsa bu dil seçilir" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Audio.Normalize}" />
+                            <StackPanel><TextBlock Text="Ses normalizasyonu" Style="{StaticResource RowTitle}" /><TextBlock Text="Ani ses yüksekliği farklarını dengeler" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                    </StackPanel>
+
+                    <!-- Altyazı -->
+                    <StackPanel x:Name="PanelSubtitle" Margin="0,18,0,0">
+                        <TextBlock Text="Altyazı" Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Subtitle.AutoLoad}" />
+                            <StackPanel><TextBlock Text="Altyazıyı otomatik yükle" Style="{StaticResource RowTitle}" /><TextBlock Text="Videoyla aynı adlı .srt/.ass dosyası varsa yüklenir" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.Languages}" SelectedValue="{Binding Subtitle.PreferredLanguage}" />
+                            <StackPanel><TextBlock Text="Tercih edilen altyazı dili" Style="{StaticResource RowTitle}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.Encodings}" SelectedValue="{Binding Subtitle.Encoding}" />
+                            <StackPanel><TextBlock Text="Varsayılan kodlama" Style="{StaticResource RowTitle}" /><TextBlock Text="Türkçe karakterler bozuk görünüyorsa Windows-1254 ya da UTF-8 deneyin" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <ComboBox Style="{StaticResource Combo}" Width="130" ItemsSource="{x:Static vm:SettingsViewModel.FontSizes}" SelectedValue="{Binding Subtitle.FontSize}" Margin="0,0,8,0" />
+                                <ComboBox Style="{StaticResource Combo}" Width="130" ItemsSource="{x:Static vm:SettingsViewModel.Colors}" SelectedValue="{Binding Subtitle.Color}" />
+                            </StackPanel>
+                            <StackPanel><TextBlock Text="Yazı boyutu ve rengi" Style="{StaticResource RowTitle}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Subtitle.Outline}" />
+                            <StackPanel><TextBlock Text="Kenar çizgisi" Style="{StaticResource RowTitle}" /><TextBlock Text="Açık renkli sahnelerde okunabilirliği artırır" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                    </StackPanel>
+
+                    <!-- Oynatma -->
+                    <StackPanel x:Name="PanelPlayback" Margin="0,18,0,0">
+                        <TextBlock Text="Oynatma" Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Playback.Resume}" />
+                            <StackPanel><TextBlock Text="Kaldığı yerden devam" Style="{StaticResource RowTitle}" /><TextBlock Text="Film, bölüm ve yerel dosyalarda son konum hatırlanır" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.EndModes}" SelectedValue="{Binding Playback.EndOfPlaylist}" />
+                            <StackPanel><TextBlock Text="Oynatma listesi bitince" Style="{StaticResource RowTitle}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.SeekSteps}" SelectedValue="{Binding Playback.SeekStepSeconds}" />
+                            <StackPanel><TextBlock Text="Sarma adımı" Style="{StaticResource RowTitle}" /><TextBlock Text="← / → tuşları ve sarma düğmeleri bu kadar atlar" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.Rates}" SelectedValue="{Binding Playback.DefaultRate}" />
+                            <StackPanel><TextBlock Text="Varsayılan hız" Style="{StaticResource RowTitle}" /></StackPanel>
+                        </DockPanel></Border>
+                    </StackPanel>
+
+                    <!-- Ağ / IPTV -->
+                    <StackPanel x:Name="PanelNetwork" Margin="0,18,0,0">
+                        <TextBlock Text="Ağ / IPTV" Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.CachingValues}" SelectedValue="{Binding Network.CachingMs}" />
+                            <StackPanel><TextBlock Text="Ağ önbelleği" Style="{StaticResource RowTitle}" /><TextBlock Text="Film ve dizilerde arabellek; takılma varsa artırın" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.CachingValues}" SelectedValue="{Binding Network.LiveCachingMs}" />
+                            <StackPanel><TextBlock Text="Canlı yayın önbelleği" Style="{StaticResource RowTitle}" /><TextBlock Text="Canlı kanallarda arabellek; düşük değer gecikmeyi azaltır ama takılabilir" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.LiveFormats}" SelectedValue="{Binding Network.LiveFormat}" />
+                            <StackPanel><TextBlock Text="Xtream canlı yayın biçimi" Style="{StaticResource RowTitle}" /><TextBlock Text="Değişiklik listeyi yeniledikten sonra geçerli olur" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.RefreshHours}" SelectedValue="{Binding Network.RefreshHours}" />
+                            <StackPanel><TextBlock Text="Liste yenileme aralığı" Style="{StaticResource RowTitle}" /><TextBlock Text="Bu süre dolunca liste açılışta sunucudan yeniden indirilir" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ui:ToggleSwitch DockPanel.Dock="Right" IsChecked="{Binding Network.EpgEnabled}" />
+                            <StackPanel><TextBlock Text="Yayın akışı (EPG)" Style="{StaticResource RowTitle}" /><TextBlock Text="Kanallarda şu an ve sırada olan programı gösterir" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.Timeouts}" SelectedValue="{Binding Network.TimeoutSeconds}" />
+                            <StackPanel><TextBlock Text="Bağlantı zaman aşımı" Style="{StaticResource RowTitle}" /><TextBlock Text="Uygulama yeniden başlatıldığında geçerli olur" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ui:TextBox DockPanel.Dock="Right" Width="260" Text="{Binding Network.UserAgent, UpdateSourceTrigger=PropertyChanged}" />
+                            <StackPanel><TextBlock Text="User-Agent" Style="{StaticResource RowTitle}" /><TextBlock Text="Bazı sağlayıcılar belirli bir uygulama kimliği ister" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                    </StackPanel>
+
+                    <!-- Kısayollar -->
+                    <StackPanel x:Name="PanelShortcuts" Margin="0,18,0,0">
+                        <TextBlock Text="Kısayollar" Style="{StaticResource SectionTitle}" />
+                        <TextBlock Text="Değiştirmek istediğiniz kısayola tıklayıp yeni tuşa basın. Esc ile vazgeçilir." Style="{StaticResource RowHint}" Margin="0,0,0,8" />
+                        <ItemsControl x:Name="ShortcutList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ShortcutRow}">
+                                    <Border Style="{StaticResource Row}" Padding="16,8"><DockPanel>
+                                        <ui:Button DockPanel.Dock="Right" MinWidth="160" Content="{Binding Gesture}" Click="Shortcut_Click" />
+                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" Style="{StaticResource RowTitle}" FontWeight="Normal" />
+                                    </DockPanel></Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="ShortcutMessage" Foreground="#FFEC4899" Margin="0,4,0,0" />
+                    </StackPanel>
+
+                    <!-- Gelişmiş -->
+                    <StackPanel x:Name="PanelAdvanced" Margin="0,18,0,0">
+                        <TextBlock Text="Gelişmiş" Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource Row}"><StackPanel>
+                            <TextBlock Text="Ek LibVLC parametreleri" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="Boşlukla ayrılmış komut satırı seçenekleri (ör. --no-osd). Hatalı parametre varsayılanlara dönülmesine yol açar." Style="{StaticResource RowHint}" />
+                            <ui:TextBox Margin="0,8,0,0" Text="{Binding Advanced.ExtraLibVlcOptions, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="--no-osd" />
+                        </StackPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <ui:Button Content="Klasörü aç" Margin="0,0,12,0" Click="OpenLogs_Click" />
+                                <ui:ToggleSwitch IsChecked="{Binding Advanced.Logging}" />
+                            </StackPanel>
+                            <StackPanel><TextBlock Text="Günlük kaydı" Style="{StaticResource RowTitle}" /><TextBlock Text="Sorun bildirmek için oynatma motorunun ayrıntılı kaydını tutar" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <ui:Button DockPanel.Dock="Right" Content="Önbelleği temizle" Click="ClearCache_Click" VerticalAlignment="Center" />
+                            <StackPanel><TextBlock Text="Liste önbelleği" Style="{StaticResource RowTitle}" /><TextBlock x:Name="CacheInfo" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <ui:Button Content="Dışa aktar" Click="Export_Click" Margin="0,0,8,0" />
+                                <ui:Button Content="İçe aktar" Click="Import_Click" />
+                            </StackPanel>
+                            <StackPanel><TextBlock Text="Ayarları yedekle" Style="{StaticResource RowTitle}" /><TextBlock Text="Ayarları bir dosyaya kaydedin ya da dosyadan geri yükleyin (listeler ve şifreler dahil değildir)" Style="{StaticResource RowHint}" /></StackPanel>
+                        </DockPanel></Border>
+                        <Border Style="{StaticResource Row}"><StackPanel>
+                            <TextBlock Text="Veri klasörü" Style="{StaticResource RowTitle}" />
+                            <TextBlock x:Name="DataPath" Style="{StaticResource RowHint}" />
+                            <TextBlock x:Name="VersionText" Style="{StaticResource RowHint}" Margin="0,6,0,0" />
+                        </StackPanel></Border>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Alt çubuk -->
+        <DockPanel Grid.Row="2" Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <ui:Button Content="Varsayılanlara dön" Icon="{ui:SymbolIcon ArrowReset24}" Click="Reset_Click" Margin="0,0,8,0" />
+                <ui:Button Content="Kaydet" Icon="{ui:SymbolIcon Save24}" Appearance="Primary" Click="Save_Click" />
+            </StackPanel>
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" Opacity="0.75" TextWrapping="Wrap"
+                       Text="Video, ses, altyazı ve ağ ayarları bir sonraki medya açılışında uygulanır." />
+        </DockPanel>
     </Grid>
 </Page>

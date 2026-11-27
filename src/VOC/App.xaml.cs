@@ -26,7 +26,19 @@ public partial class App : Application
         Services = sc.BuildServiceProvider();
 
         var settings = Services.GetRequiredService<SettingsService>();
+        var devRun = DevSnapshot.Enabled || Environment.GetEnvironmentVariable("VOC_TOPMOST") == "1";
+        if (settings.Current.Interface.SingleInstance && !devRun && !SingleInstance.TryBecomePrimary(e.Args))
+        {
+            Shutdown();
+            return;
+        }
         var window = Services.GetRequiredService<MainWindow>();
+        if (!devRun) SingleInstance.Listen(args =>
+        {
+            window.OpenStartupArgs(args);
+            if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+            window.Activate();
+        });
         var theme = DevSnapshot.ThemeName switch
         {
             "Light" => AppTheme.Light,
@@ -45,7 +57,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        if (Services != null)
+        if (Services != null && MainWindow != null)
         {
             Services.GetRequiredService<PlayerService>().Dispose();
             Services.GetRequiredService<LibraryStore>().Save();

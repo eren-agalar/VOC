@@ -44,6 +44,9 @@ public partial class MainWindow : FluentWindow
 
     public bool IsFullscreen { get; private set; }
 
+    /// <summary>Ayarlar sayfası tuş yakalarken kısayollar devre dışı kalır.</summary>
+    public bool SuspendShortcuts { get; set; }
+
     public PlayerPage Player => _services.GetRequiredService<PlayerPage>();
 
     public void NavigateToPlayer() => RootNavigation.Navigate(typeof(PlayerPage));
@@ -95,6 +98,7 @@ public partial class MainWindow : FluentWindow
     /// <summary>Kısayolu çalıştırır; işlendiyse true. Metin kutusunda yalnız Ctrl'li kısayollar ve Escape çalışır.</summary>
     public bool HandleShortcutKey(KeyEventArgs e)
     {
+        if (SuspendShortcuts) return false;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var mods = ModsOf(Keyboard.Modifiers);
         var action = _shortcuts.Resolve(key.ToString(), mods);

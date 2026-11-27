@@ -69,6 +69,7 @@ public partial class PlayerPage : Page
             }, false);
         };
         _player.Queue.Changed += RefreshQueue;
+        _player.TracksChanged += FitWindowToVideo;
         _settings.Changed += ApplySettings;
 
         _hideTimer = new DispatcherTimer();
@@ -141,10 +142,31 @@ public partial class PlayerPage : Page
         SeekBar.Value = 0;
         Banner.Visibility = Visibility.Collapsed;
         _pendingResume = null;
+        _fitted = false;
         UpdateFavorite();
         QueueList.SelectedIndex = _player.Queue.Index;
         if (cur?.Source != null && _state.ActiveProfile is { } p) _state.Library.AddRecent(p.Id, cur.Source);
         UpdateState();
+    }
+
+    private bool _fitted;
+
+    /// <summary>"Pencereyi videoya uydur": yerel videoda pencereyi video boyutuna (ekranın en fazla %85'i) getirir.</summary>
+    private void FitWindowToVideo()
+    {
+        if (_fitted || !_settings.Current.Interface.FitWindowToVideo || _player.IsLive || _player.Current == null) return;
+        if (Application.Current.MainWindow is not MainWindow { IsFullscreen: false, WindowState: WindowState.Normal } mw) return;
+        uint w = 0, h = 0;
+        if (!_player.Player.Size(0, ref w, ref h) || w == 0 || h == 0) return;
+        _fitted = true;
+        var area = SystemParameters.WorkArea;
+        var chromeW = mw.ActualWidth - Video.ActualWidth;
+        var chromeH = mw.ActualHeight - Video.ActualHeight;
+        var scale = Math.Min(1, Math.Min(area.Width * 0.85 / (w + chromeW), area.Height * 0.85 / (h + chromeH)));
+        mw.Width = Math.Max(mw.MinWidth, w * scale + chromeW);
+        mw.Height = Math.Max(mw.MinHeight, h * scale + chromeH);
+        mw.Left = area.Left + (area.Width - mw.Width) / 2;
+        mw.Top = area.Top + (area.Height - mw.Height) / 2;
     }
 
     private void UpdateFavorite()

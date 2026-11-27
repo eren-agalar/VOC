@@ -72,4 +72,30 @@ public class SettingsServiceTests : IDisposable
         svc.Current.Video.HardwareDecoding = HardwareDecoding.Off;
         Assert.Contains("--avcodec-hw=none", svc.BuildLibVlcOptions());
     }
+
+    [Fact]
+    public void CloneAndApply_EditsDoNotLeakUntilApplied()
+    {
+        var svc = new SettingsService(_dir);
+        var draft = svc.Clone();
+        draft.Network.CachingMs = 4000;
+        Assert.Equal(1500, svc.Current.Network.CachingMs);
+        svc.Apply(draft);
+        Assert.Equal(4000, svc.Current.Network.CachingMs);
+        Assert.Equal(4000, new SettingsService(_dir).Current.Network.CachingMs);
+    }
+
+    [Fact]
+    public void ExportImport_RoundTrips()
+    {
+        var svc = new SettingsService(_dir);
+        svc.Current.Audio.DefaultVolume = 33;
+        var file = Path.Combine(_dir, "disari.json");
+        svc.Export(file);
+        var other = new SettingsService(Path.Combine(_dir, "b"));
+        Assert.True(other.Import(file));
+        Assert.Equal(33, other.Current.Audio.DefaultVolume);
+        File.WriteAllText(file, "bozuk");
+        Assert.False(other.Import(file));
+    }
 }

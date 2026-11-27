@@ -21,6 +21,28 @@ public sealed class SettingsService
         Changed?.Invoke();
     }
 
+    /// <summary>Düzenleme için bağımsız kopya.</summary>
+    public AppSettings Clone()
+        => System.Text.Json.JsonSerializer.Deserialize<AppSettings>(
+               System.Text.Json.JsonSerializer.Serialize(Current, JsonFile.Options), JsonFile.Options)!;
+
+    /// <summary>Düzenlenen kopyayı etkin ayar yapar ve kaydeder.</summary>
+    public void Apply(AppSettings settings)
+    {
+        Current = settings;
+        Save();
+    }
+
+    public void Export(string path) => JsonFile.Write(path, Current);
+
+    public bool Import(string path)
+    {
+        var s = JsonFile.Read<AppSettings>(path);
+        if (s == null) return false;
+        Apply(s);
+        return true;
+    }
+
     public void ResetToDefaults()
     {
         Current = new AppSettings();

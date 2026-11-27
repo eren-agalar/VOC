@@ -97,6 +97,11 @@ public sealed class PlayerService : IDisposable
             _vlc = new LibVLC();
             Ui(() => Error?.Invoke("Gelişmiş LibVLC parametreleri geçersiz; varsayılanlar kullanılıyor."));
         }
+        if (_settings.Current.Advanced.Logging)
+        {
+            Directory.CreateDirectory(AppPaths.Logs);
+            _vlc.SetLogFile(Path.Combine(AppPaths.Logs, $"libvlc-{DateTime.Now:yyyyMMdd-HHmmss}.log"));
+        }
         Player = new MediaPlayer(_vlc) { EnableHardwareDecoding = _settings.Current.Video.HardwareDecoding != HardwareDecoding.Off };
         Player.Volume = volume;
         Player.Playing += (_, _) => Ui(() => StateChanged?.Invoke());
