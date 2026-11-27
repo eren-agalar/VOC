@@ -2,6 +2,10 @@
 
 VOC, Windows için modern görünümlü bir medya oynatıcı ve IPTV istemcisidir. Oynatma motoru olarak LibVLC kullanır. Bu yüzden VLC'nin açtığı hemen her dosyayı ve yayını açar: MKV, MP4, HEVC, AC3/DTS, MPEG-TS, HLS ve daha fazlası.
 
+## Kurulum
+
+[Releases](https://github.com/eren-agalar/VOC/releases) sayfasından `VOC-Setup-<sürüm>.exe` dosyasını indirip çalıştırın. Kurulum Windows 10/11 (64 bit) gerektirir ve .NET çalışma zamanını içinde taşır; ayrıca bir şey kurmanıza gerek yoktur. Kurulum sırasında isterseniz VOC, video ve müzik dosyalarının "Birlikte aç" listesine eklenir (varsayılan oynatıcınız değişmez).
+
 ## Özellikler
 
 **Oynatıcı**
@@ -51,6 +55,14 @@ dotnet publish src/VOC/VOC.csproj -c Release -r win-x64 --self-contained false -
 ```
 
 `dist/VOC/VOC.exe` çalıştırılabilir. Hedef bilgisayarda .NET 10 Desktop Runtime kurulu olmalıdır.
+
+Kurulum dosyası (Inno Setup 6 gerekir):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer/build-installer.ps1 -Version 1.0.0
+```
+
+Çıktı: `dist\VOC-Setup-1.0.0.exe` (.NET çalışma zamanı dahil).
 
 ## Veriler
 
