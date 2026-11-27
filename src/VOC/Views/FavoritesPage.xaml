@@ -1,0 +1,10 @@
+<Page x:Class="VOC.Views.FavoritesPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+      Title="Favoriler">
+    <Grid Margin="24">
+        <ui:TextBlock FontTypography="Title" Text="Favoriler" />
+    </Grid>
+</Page>

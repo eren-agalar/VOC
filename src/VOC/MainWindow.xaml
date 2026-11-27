@@ -1,0 +1,41 @@
+<ui:FluentWindow x:Class="VOC.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:views="clr-namespace:VOC.Views"
+        Title="VOC" Width="1280" Height="780" MinWidth="900" MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        ExtendsContentIntoTitleBar="True"
+        WindowBackdropType="Mica"
+        WindowCornerPreference="Round"
+        Icon="pack://application:,,,/Assets/voc.ico">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ui:NavigationView x:Name="RootNavigation" Grid.Row="1"
+                           PaneDisplayMode="Left" IsBackButtonVisible="Collapsed"
+                           OpenPaneLength="210" IsPaneToggleVisible="True">
+            <ui:NavigationView.MenuItems>
+                <ui:NavigationViewItem Content="Oynatıcı" Icon="{ui:SymbolIcon PlayCircle24}" TargetPageType="{x:Type views:PlayerPage}" />
+                <ui:NavigationViewItem Content="Canlı TV" Icon="{ui:SymbolIcon Tv24}" TargetPageType="{x:Type views:LiveTvPage}" />
+                <ui:NavigationViewItem Content="Filmler" Icon="{ui:SymbolIcon MoviesAndTv24}" TargetPageType="{x:Type views:MoviesPage}" />
+                <ui:NavigationViewItem Content="Diziler" Icon="{ui:SymbolIcon VideoClip24}" TargetPageType="{x:Type views:SeriesPage}" />
+                <ui:NavigationViewItem Content="Favoriler" Icon="{ui:SymbolIcon Star24}" TargetPageType="{x:Type views:FavoritesPage}" />
+                <ui:NavigationViewItem Content="Son İzlenenler" Icon="{ui:SymbolIcon History24}" TargetPageType="{x:Type views:RecentsPage}" />
+            </ui:NavigationView.MenuItems>
+            <ui:NavigationView.FooterMenuItems>
+                <ui:NavigationViewItem Content="Listeler" Icon="{ui:SymbolIcon List24}" TargetPageType="{x:Type views:ProfilesPage}" />
+                <ui:NavigationViewItem Content="Ayarlar" Icon="{ui:SymbolIcon Settings24}" TargetPageType="{x:Type views:SettingsPage}" />
+            </ui:NavigationView.FooterMenuItems>
+        </ui:NavigationView>
+
+        <ui:TitleBar x:Name="TitleBar" Grid.Row="0" Title="VOC">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="pack://application:,,,/Assets/voc.png" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
+    </Grid>
+</ui:FluentWindow>

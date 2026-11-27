@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="g" x1="0.15" y1="0.1" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#7C3AED"/>
+      <stop offset="1" stop-color="#EC4899"/>
+    </linearGradient>
+    <mask id="m">
+      <rect width="256" height="256" fill="#fff"/>
+      <path d="M110,128 L110,190 L162,159 Z" fill="#000" stroke="#000" stroke-width="10" stroke-linejoin="round"/>
+    </mask>
+    <clipPath id="c">
+      <path d="M128,34 L222,214 L34,214 Z" stroke-width="36" stroke-linejoin="round"/>
+    </clipPath>
+  </defs>
+  <g mask="url(#m)">
+    <path d="M128,34 L222,214 L34,214 Z" fill="url(#g)" stroke="url(#g)" stroke-width="36" stroke-linejoin="round"/>
+    <g transform="rotate(-12 128 150)" fill="#fff" fill-opacity="0.92">
+      <rect x="0" y="92" width="256" height="16"/>
+      <rect x="0" y="198" width="256" height="13"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VOC.Core/VOC.Core.csproj" />
+    <Project Path="src/VOC/VOC.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VOC.Tests/VOC.Tests.csproj" />
+  </Folder>
+</Solution>
