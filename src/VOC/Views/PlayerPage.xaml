@@ -76,6 +76,11 @@
 
                 <!-- Alt kontrol çubuğu -->
                 <Border x:Name="BottomBar" VerticalAlignment="Bottom" Padding="18,36,18,12">
+                    <Border.Resources>
+                        <!-- Video üstünde her iki temada da görünsün: açık temanın koyu iz rengi siyah zeminde kayboluyordu -->
+                        <SolidColorBrush x:Key="SliderTrackFill" Color="#66FFFFFF" />
+                        <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#99FFFFFF" />
+                    </Border.Resources>
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                             <GradientStop Offset="0" Color="#00000000" />

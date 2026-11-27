@@ -19,6 +19,7 @@ public partial class LiveTvPage : Page
         _player = player;
         DataContext = vm;
         InitializeComponent();
+        Controls.BlackVideoBackground.Attach(PreviewVideo);
         IsVisibleChanged += (_, e) =>
         {
             if ((bool)e.NewValue) { _epgTimer!.Start(); return; }

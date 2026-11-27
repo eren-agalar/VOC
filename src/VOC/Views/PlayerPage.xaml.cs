@@ -31,6 +31,7 @@ public partial class PlayerPage : Page
         _settings = settings;
         _state = state;
         InitializeComponent();
+        Controls.BlackVideoBackground.Attach(Video);
 
         IsVisibleChanged += (_, e) => { if ((bool)e.NewValue) _player.MoveVideoTo(Video); };
         Video.LayoutUpdated += (_, _) => QueueOverlaySync();
