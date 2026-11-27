@@ -103,7 +103,7 @@ public partial class PlayerPage : Page
     {
         _hideTimer.Interval = TimeSpan.FromSeconds(Math.Max(1, _settings.Current.Interface.HideControlsSeconds));
         VolumeBar.Maximum = _settings.Current.Audio.MaxVolume;
-        if (_player.Player.Volume > VolumeBar.Maximum) _player.SetVolume((int)VolumeBar.Maximum);
+        if (_player.Volume > VolumeBar.Maximum) _player.SetVolume((int)VolumeBar.Maximum);
     }
 
     // ---- durum ----
@@ -120,10 +120,10 @@ public partial class PlayerPage : Page
         TopBar.Visibility = BottomBar.Visibility = _player.Current == null ? Visibility.Collapsed : Visibility.Visible;
 
         _updatingVolume = true;
-        VolumeBar.Value = _player.Player.Volume;
+        VolumeBar.Value = _player.Volume;
         _updatingVolume = false;
-        VolumeText.Text = _player.Player.Mute ? "Sessiz" : $"%{Math.Max(0, _player.Player.Volume)}";
-        MuteButton.Icon = new SymbolIcon(_player.Player.Mute || _player.Player.Volume == 0 ? SymbolRegular.SpeakerMute24 : SymbolRegular.Speaker224);
+        VolumeText.Text = _player.Player.Mute ? "Sessiz" : $"%{_player.Volume}";
+        MuteButton.Icon = new SymbolIcon(_player.Player.Mute || _player.Volume == 0 ? SymbolRegular.SpeakerMute24 : SymbolRegular.Speaker224);
         RateButton.Content = $"{_player.Player.Rate:0.##}×";
 
         if (playing) _hideTimer.Start(); else { _hideTimer.Stop(); SetControlsVisible(true); }

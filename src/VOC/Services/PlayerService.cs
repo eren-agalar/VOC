@@ -84,7 +84,7 @@ public sealed class PlayerService : IDisposable
         var opts = _settings.BuildLibVlcOptions();
         if (_vlc != null && opts.SequenceEqual(_options)) return;
         var hadPlayer = Player != null;
-        int volume = hadPlayer ? Player!.Volume : _settings.Current.Audio.DefaultVolume;
+        int volume = hadPlayer ? Volume : _settings.Current.Audio.DefaultVolume;
         if (hadPlayer)
         {
             var oldPlayer = Player!;
@@ -110,11 +110,13 @@ public sealed class PlayerService : IDisposable
         }
         Player = new MediaPlayer(_vlc) { EnableHardwareDecoding = _settings.Current.Video.HardwareDecoding != HardwareDecoding.Off };
         Player.Volume = volume;
+        Volume = volume;
         Player.Playing += (_, _) => Ui(() =>
         {
             _startPending = false;
             _paused = false;
             if (_repause) { _repause = false; Player.SetPause(true); }
+            if (Player.Volume != Volume) Player.Volume = Volume; // yeni ses çıkışı istenen seviyede başlasın
             StateChanged?.Invoke();
         });
         Player.Paused += (_, _) => Ui(() => { _paused = true; StateChanged?.Invoke(); });
@@ -314,8 +316,19 @@ public sealed class PlayerService : IDisposable
 
     public int MaxVolume => _settings.Current.Audio.MaxVolume;
 
-    public void SetVolume(int v) => Player.Volume = Math.Clamp(v, 0, MaxVolume);
-    public void ChangeVolume(int delta) => SetVolume(Player.Volume + delta);
+    /// <summary>
+    /// İstenen ses seviyesi. Sesi olmayan medyada LibVLC 0/-1 döndürdüğü için gösterge buradan okunur.
+    /// </summary>
+    public int Volume { get; private set; }
+
+    public void SetVolume(int v)
+    {
+        Volume = Math.Clamp(v, 0, MaxVolume);
+        Player.Volume = Volume;
+        StateChanged?.Invoke();
+    }
+
+    public void ChangeVolume(int delta) => SetVolume(Volume + delta);
     public void ToggleMute() => Player.Mute = !Player.Mute;
     public void SetRate(double rate) => Player.SetRate((float)rate);
 

@@ -11,6 +11,8 @@ public static class Theme
 
     private static bool _watching;
 
+    private static Color Hex(string s) => (Color)ColorConverter.ConvertFromString(s);
+
     public static void Apply(AppTheme theme, Window? window = null)
     {
         var resolved = theme switch
@@ -20,7 +22,14 @@ public static class Theme
             _ => ApplicationThemeManager.GetSystemTheme() == SystemTheme.Light ? ApplicationTheme.Light : ApplicationTheme.Dark,
         };
         ApplicationThemeManager.Apply(resolved, Wpf.Ui.Controls.WindowBackdropType.Mica, false);
-        ApplicationAccentColorManager.Apply(Accent, resolved, false);
+        // Vurgu tonları iki temada da aynı koyu mor ailesinden seçilir ve vurgu üstündeki yazı beyazdır.
+        // (Varsayılan hesaplama koyu temada açık lila üretiyor; seçili satırlarda beyaz yazı okunmuyordu.)
+        ApplicationAccentColorManager.Apply(Accent, Hex("#7C3AED"), Hex("#6D28D9"), Hex("#5B21B6"));
+        var res = Application.Current.Resources;
+        res["TextOnAccentFillColorPrimary"] = Colors.White;
+        res["TextOnAccentFillColorSecondary"] = Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF);
+        res["TextOnAccentFillColorPrimaryBrush"] = new SolidColorBrush(Colors.White);
+        res["TextOnAccentFillColorSecondaryBrush"] = new SolidColorBrush(Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF));
         if (window == null) return;
         if (theme == AppTheme.System && !_watching)
         {
