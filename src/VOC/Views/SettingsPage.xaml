@@ -3,6 +3,7 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       xmlns:vm="clr-namespace:VOC.ViewModels"
+      xmlns:models="clr-namespace:VOC.Core.Models;assembly=VOC.Core"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
       ScrollViewer.CanContentScroll="False"
       Title="Ayarlar">
@@ -198,12 +199,21 @@
                     <!-- Ağ / IPTV -->
                     <StackPanel x:Name="PanelNetwork" Margin="0,18,0,0">
                         <TextBlock Text="Ağ / IPTV" Style="{StaticResource SectionTitle}" />
+                        <Border Style="{StaticResource Row}"><StackPanel>
+                            <TextBlock Text="Önbellek profili" Style="{StaticResource RowTitle}" />
+                            <TextBlock Text="İki süreyi birlikte ayarlayın veya aşağıdan ayrı ayrı değiştirin." Style="{StaticResource RowHint}" />
+                            <WrapPanel Margin="0,8,0,0">
+                                <ui:Button Content="Düşük gecikme" Tag="{x:Static models:CacheProfile.LowLatency}" Click="CacheProfile_Click" />
+                                <ui:Button Content="Dengeli" Tag="{x:Static models:CacheProfile.Balanced}" Click="CacheProfile_Click" Margin="8,0" />
+                                <ui:Button Content="Kararlı" Tag="{x:Static models:CacheProfile.Stable}" Click="CacheProfile_Click" />
+                            </WrapPanel>
+                        </StackPanel></Border>
                         <Border Style="{StaticResource Row}"><DockPanel>
-                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.CachingValues}" SelectedValue="{Binding Network.CachingMs}" />
+                            <ComboBox x:Name="VodCache" DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.CachingValues}" SelectedValue="{Binding Network.CachingMs}" />
                             <StackPanel><TextBlock Text="Ağ önbelleği" Style="{StaticResource RowTitle}" /><TextBlock Text="Film ve dizilerde arabellek; takılma varsa artırın" Style="{StaticResource RowHint}" /></StackPanel>
                         </DockPanel></Border>
                         <Border Style="{StaticResource Row}"><DockPanel>
-                            <ComboBox DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.CachingValues}" SelectedValue="{Binding Network.LiveCachingMs}" />
+                            <ComboBox x:Name="LiveCache" DockPanel.Dock="Right" Style="{StaticResource Combo}" ItemsSource="{x:Static vm:SettingsViewModel.CachingValues}" SelectedValue="{Binding Network.LiveCachingMs}" />
                             <StackPanel><TextBlock Text="Canlı yayın önbelleği" Style="{StaticResource RowTitle}" /><TextBlock Text="Canlı kanallarda arabellek; düşük değer gecikmeyi azaltır ama takılabilir" Style="{StaticResource RowHint}" /></StackPanel>
                         </DockPanel></Border>
                         <Border Style="{StaticResource Row}"><DockPanel>

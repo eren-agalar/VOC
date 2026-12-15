@@ -2,7 +2,6 @@
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-      xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
       xmlns:vm="clr-namespace:VOC.ViewModels"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
       ScrollViewer.CanContentScroll="False"
@@ -101,13 +100,9 @@
             <Border Grid.Column="2" CornerRadius="8" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" Padding="12">
                 <StackPanel>
                     <Border CornerRadius="6" ClipToBounds="True" Background="Black" Height="212">
-                        <Grid>
-                            <vlc:VideoView x:Name="PreviewVideo" Background="Black">
-                                <Grid Background="#01000000" MouseLeftButtonDown="Preview_MouseLeftButtonDown" Cursor="Hand" ToolTip="Tam ekran izlemek için çift tıklayın">
-                                    <TextBlock x:Name="PreviewHint" Text="Önizleme için bir kanal seçin" Foreground="#AAFFFFFF"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Grid>
-                            </vlc:VideoView>
+                        <Grid x:Name="PreviewSlot">
+                            <TextBlock Text="Önizleme için bir kanal seçin" Foreground="#AAFFFFFF"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
                     </Border>
                     <TextBlock Text="{Binding SelectedItem.Name}" FontSize="20" FontWeight="SemiBold" Margin="0,12,0,2" TextWrapping="Wrap" />

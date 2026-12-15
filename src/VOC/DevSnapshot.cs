@@ -16,7 +16,8 @@ internal static class DevSnapshot
     public static string? Page => Environment.GetEnvironmentVariable("VOC_SNAPSHOT_PAGE");
     public static string? ThemeName => Environment.GetEnvironmentVariable("VOC_SNAPSHOT_THEME");
 
-    /// <summary>VOC_TEST_STEPS: ';' ile ayrılmış adımlar (live N, watch, movie N, series N, episode N, nav Sayfa, wait S).</summary>
+    /// <summary>VOC_TEST_STEPS: ';' ile ayrılmış adımlar (live N, watch, movie N, series N, nav Sayfa, wait S,
+    /// width N, normal, open Dosya, inside Dosya, key Eylem).</summary>
     public static async Task RunStepsAsync(Window window)
     {
         var steps = Environment.GetEnvironmentVariable("VOC_TEST_STEPS");
@@ -32,7 +33,11 @@ internal static class DevSnapshot
             switch (parts[0])
             {
                 case "wait": await Task.Delay(TimeSpan.FromSeconds(double.Parse(arg, System.Globalization.CultureInfo.InvariantCulture))); break;
-                case "nav": mw.RootNavigation.Navigate(Type.GetType($"VOC.Views.{arg}")!); break;
+                case "nav": mw.Navigate(Type.GetType($"VOC.Views.{arg}")!); break;
+                case "width": mw.Width = n; break;
+                case "normal": mw.OpenStartupArgs([]); break;
+                case "open": mw.OpenStartupArgs([arg]); break;
+                case "inside": mw.Player.PlayPaths([arg]); break;
                 case "live": { var vm = Get<ViewModels.LiveTvViewModel>(); vm.SelectedItem = vm.Items[n]; break; }
                 case "movie": { var vm = Get<ViewModels.MoviesViewModel>(); vm.SelectedItem = vm.Items[n]; break; }
                 case "series": { var vm = Get<ViewModels.SeriesViewModel>(); vm.SelectedItem = vm.Items[n]; break; }
@@ -113,9 +118,13 @@ internal static class DevSnapshot
             var live = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<ViewModels.LiveTvViewModel>(App.Services);
             foreach (var r in live.Items) dump.AppendLine($"epg {r.Name} req={r.EpgRequested} now={r.Now}");
             File.WriteAllText(path + ".dump.txt", dump.ToString());
+            var mw = (MainWindow)window;
+            var page = mw.PageHost.Content as Views.PlayerPage;
             File.WriteAllText(path + ".state.txt",
+                $"page={mw.PageHost.Content?.GetType().Name} header={mw.ShellHeader.IsVisible} videoOnly={mw.IsVideoOnly} fullscreen={mw.IsFullscreen} " +
+                $"controls={page?.TopBar.IsVisible == true || page?.BottomBar.IsVisible == true} banner={page?.Banner.IsVisible == true}" + NL +
                 $"state={player.Player.State} playing={player.Player.IsPlaying} time={player.Player.Time} length={player.Player.Length} " +
-                $"video={player.Player.VideoTrackCount} audio={player.Player.AudioTrackCount} title={player.Current?.Title}" + NL +
+                $"video={player.Player.VideoTrackCount} audio={player.Player.AudioTrackCount} subtitle={player.CurrentSubtitleTrack} title={player.Current?.Title}" + NL +
                 string.Join(NL, Application.Current.Windows.Cast<Window>().Select(w => $"win {w.GetType().Name} vis={w.IsVisible} L={w.Left} T={w.Top} W={w.ActualWidth} H={w.ActualHeight}")) +
                 (FindVideoView(el) is { } vv ? NL + $"videoview screen={vv.PointToScreen(new Point(0, 0))} size={vv.ActualWidth}x{vv.ActualHeight}" : ""));
             var enc = new PngBitmapEncoder();

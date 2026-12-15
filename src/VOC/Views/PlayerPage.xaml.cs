@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -24,6 +25,15 @@ public partial class PlayerPage : Page
     private bool _updatingVolume;
     private Action? _bannerAction;
     private TimeSpan? _pendingResume;
+    private FrameworkElement? _previewSlot;
+    private Action? _watchPreview;
+    private bool _syncQueued;
+    private bool _controlsVisible;
+    private System.Drawing.Point _hiddenAt;
+    private readonly MainWindow _window;
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out System.Drawing.Point point);
 
     public PlayerPage(PlayerService player, SettingsService settings, AppState state)
     {
@@ -31,25 +41,29 @@ public partial class PlayerPage : Page
         _settings = settings;
         _state = state;
         InitializeComponent();
-        Controls.BlackVideoBackground.Attach(Video);
+        Controls.BlackVideoBackground.Attach(Video, VideoMargins);
 
-        IsVisibleChanged += (_, e) => { if ((bool)e.NewValue) _player.MoveVideoTo(Video); };
-        Video.LayoutUpdated += (_, _) => QueueOverlaySync();
-        Loaded += (_, _) =>
+        // Sayfalar yalnız alanın yerini belirler. VideoView ilk yüklenmeden önce ana pencereye
+        // taşınır ve gezinirken hiç sökülmez. Böylece LibVLC yayını yeniden açmaz.
+        var window = _window = (MainWindow)Application.Current.MainWindow;
+        Root.Children.Remove(Video);
+        Video.Visibility = Visibility.Hidden;
+        Video.Width = Video.Height = 1;
+        window.VideoLayer.Children.Add(Video);
+        _player.Attach(Video);
+        IsVisibleChanged += (_, _) =>
         {
-            if (Application.Current.MainWindow is { } mw)
-            {
-                mw.LocationChanged += (_, _) => QueueOverlaySync();
-                mw.SizeChanged += (_, _) => QueueOverlaySync();
-                mw.StateChanged += (_, _) => QueueOverlaySync();
-                mw.ContentRendered += (_, _) => QueueOverlaySync();
-            }
-            QueueOverlaySync();
-            // LibVLCSharp katmanı kendi konumunu gecikmeli ayarlayabiliyor; bir kez daha hizala.
-            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
-            t.Tick += (_, _) => { t.Stop(); SyncOverlayWindow(); };
-            t.Start();
+            if (IsVisible) SetPreview(null, null);
+            else PositionVideo();
         };
+        Root.Loaded += (_, _) => PositionVideo();
+        window.VideoLayer.LayoutUpdated += (_, _) => PositionVideo();
+        window.LocationChanged += (_, _) => QueueOverlaySync();
+        window.StateChanged += (_, _) => { UpdateMaximizeButton(); QueueOverlaySync(); };
+        window.ContentRendered += (_, _) => QueueOverlaySync();
+        Video.SizeChanged += (_, _) => QueueOverlaySync();
+        Video.Loaded += (_, _) => { PositionVideo(); QueueOverlaySync(); };
+        Video.IsVisibleChanged += (_, _) => QueueOverlaySync();
         _player.StateChanged += UpdateState;
         _player.MediaChanged += OnMediaChanged;
         _player.PositionChanged += p => { if (!_seekDragging) SeekBar.Value = p * SeekBar.Maximum; };
@@ -74,22 +88,92 @@ public partial class PlayerPage : Page
         _settings.Changed += ApplySettings;
 
         _hideTimer = new DispatcherTimer();
-        _hideTimer.Tick += (_, _) => SetControlsVisible(false);
+        _hideTimer.Tick += (_, _) =>
+        {
+            if (!_seekDragging && !TopBar.IsMouseOver && !BottomBar.IsMouseOver && !PlaylistPanel.IsMouseOver && !Banner.IsMouseOver)
+                SetControlsVisible(false);
+        };
         ApplySettings();
         UpdateState();
         RefreshQueue();
+    }
+
+    public void ShowPreview(FrameworkElement slot, Action watch) => SetPreview(slot, watch);
+
+    private void SetPreview(FrameworkElement? slot, Action? watch)
+    {
+        if (_previewSlot != null) _previewSlot.IsVisibleChanged -= PreviewVisibilityChanged;
+        _previewSlot = slot;
+        _watchPreview = watch;
+        if (slot != null) slot.IsVisibleChanged += PreviewVisibilityChanged;
+        PreviewOverlay.Visibility = slot == null ? Visibility.Collapsed : Visibility.Visible;
+        Overlay.Visibility = slot == null ? Visibility.Visible : Visibility.Collapsed;
+        PositionVideo();
+    }
+
+    private void PreviewVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if ((bool)e.NewValue) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            // Oynatıcıya geçerken SetPreview alanı devralır. Başka sayfalarda sesi durdur.
+            if (_previewSlot != sender || _previewSlot.IsVisible) return;
+            SetPreview(null, null);
+            _player.Stop();
+        }, DispatcherPriority.ContextIdle);
+    }
+
+    private void Preview_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2) _watchPreview?.Invoke();
+    }
+
+    private void PositionVideo()
+    {
+        var slot = _previewSlot ?? Root;
+        if (!slot.IsVisible || !slot.IsLoaded || slot.ActualWidth <= 0 || slot.ActualHeight <= 0 ||
+            Video.Parent is not Canvas layer || !layer.IsLoaded)
+        {
+            Video.Visibility = Visibility.Hidden;
+            return;
+        }
+        // Maximized FluentWindow içeriğinin çevresinde boyutlandırma payı bırakır.
+        // Tam ekranda video ve üst katman pencerenin tamamını kaplamalı.
+        if (slot == Root && _window.IsFullscreen) slot = _window;
+        var point = slot.TranslatePoint(new Point(), layer);
+        if (Canvas.GetLeft(Video) == point.X && Canvas.GetTop(Video) == point.Y &&
+            Video.Width == slot.ActualWidth && Video.Height == slot.ActualHeight && Video.IsVisible) return;
+        Canvas.SetLeft(Video, point.X);
+        Canvas.SetTop(Video, point.Y);
+        Video.Width = slot.ActualWidth;
+        Video.Height = slot.ActualHeight;
+        Video.Visibility = Visibility.Visible;
+        QueueOverlaySync();
     }
 
     /// <summary>
     /// LibVLCSharp'ın video üstü katman penceresi yalnız ana pencere taşınınca/boyutlanınca yer değiştirir.
     /// VideoView pencere içinde kaydığında (menü paneli, başlık çubuğu, tam ekran) katmanı elle hizalar.
     /// </summary>
-    private void QueueOverlaySync() => Dispatcher.BeginInvoke(SyncOverlayWindow, DispatcherPriority.ContextIdle);
+    private void QueueOverlaySync()
+    {
+        if (_syncQueued) return;
+        _syncQueued = true;
+        Dispatcher.BeginInvoke(() => { _syncQueued = false; SyncOverlayWindow(); }, DispatcherPriority.ContextIdle);
+    }
 
     private void SyncOverlayWindow()
     {
-        if (!Video.IsVisible || PresentationSource.FromVisual(Video) is not { CompositionTarget: { } ct }) return;
-        if (Window.GetWindow(Overlay) is not { } w || w == Application.Current.MainWindow) return;
+        if (Window.GetWindow(SurfaceContent) is not { } w || w == Application.Current.MainWindow) return;
+        // LibVLCSharp denetimleri ayrı bir pencereye çizer. VideoView gizlendiğinde
+        // bu pencereyi de gizle ki gezinilen sayfanın üstünde kalmasın.
+        if (!Video.IsVisible)
+        {
+            if (w.IsVisible) w.Hide();
+            return;
+        }
+        if (PresentationSource.FromVisual(Video) is not { CompositionTarget: { } ct }) return;
+        if (!w.IsVisible && !Dispatcher.HasShutdownStarted) { w.ShowActivated = false; w.Show(); }
         var p = ct.TransformFromDevice.Transform(Video.PointToScreen(new Point(0, 0)));
         if (Math.Abs(w.Left - p.X) > 0.5) w.Left = p.X;
         if (Math.Abs(w.Top - p.Y) > 0.5) w.Top = p.Y;
@@ -101,6 +185,12 @@ public partial class PlayerPage : Page
 
     private void ApplySettings()
     {
+        var shortcuts = new ShortcutMap(_settings.Current.Shortcuts);
+        FileKey.Text = shortcuts.Gesture(PlayerAction.OpenFile);
+        UrlKey.Text = shortcuts.Gesture(PlayerAction.OpenUrl);
+        PlayKey.Text = shortcuts.Gesture(PlayerAction.PlayPause).Replace("Space", "Boşluk");
+        FullKey.Text = shortcuts.Gesture(PlayerAction.Fullscreen);
+        BackToApp.ToolTip = $"VOC'a dön ({shortcuts.Gesture(PlayerAction.ExitFullscreen)})";
         _hideTimer.Interval = TimeSpan.FromSeconds(Math.Max(1, _settings.Current.Interface.HideControlsSeconds));
         VolumeBar.Maximum = _settings.Current.Audio.MaxVolume;
         if (_player.Volume > VolumeBar.Maximum) _player.SetVolume((int)VolumeBar.Maximum);
@@ -108,16 +198,11 @@ public partial class PlayerPage : Page
 
     // ---- durum ----
 
-    private bool HasMedia => _player.Current != null && _player.Player.State is not (VLCState.Stopped or VLCState.NothingSpecial or VLCState.Ended);
-
     private void UpdateState()
     {
         var playing = _player.Player.IsPlaying;
         PlayPauseIcon.Symbol = playing ? SymbolRegular.Pause24 : SymbolRegular.Play24;
-        EmptyState.Visibility = _player.Current == null ? Visibility.Visible : Visibility.Collapsed;
-        Overlay.Background = _player.Current == null ? null : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(1, 0, 0, 0));
-        if (_player.Current == null) Overlay.SetResourceReference(Panel.BackgroundProperty, "ApplicationBackgroundBrush");
-        TopBar.Visibility = BottomBar.Visibility = _player.Current == null ? Visibility.Collapsed : Visibility.Visible;
+        EmptyState.Visibility = _player.Current == null && !_window.IsVideoOnly ? Visibility.Visible : Visibility.Collapsed;
 
         _updatingVolume = true;
         VolumeBar.Value = _player.Volume;
@@ -126,7 +211,13 @@ public partial class PlayerPage : Page
         MuteButton.Icon = new SymbolIcon(_player.Player.Mute || _player.Volume == 0 ? SymbolRegular.SpeakerMute24 : SymbolRegular.Speaker224);
         RateButton.Content = $"{_player.Player.Rate:0.##}×";
 
-        if (playing) _hideTimer.Start(); else { _hideTimer.Stop(); SetControlsVisible(true); }
+        if (playing && _controlsVisible) _hideTimer.Start();
+        else if (!playing)
+        {
+            _hideTimer.Stop();
+            if (!_player.IsStarting && _player.Player.State is VLCState.Paused or VLCState.Ended or VLCState.Error)
+                SetControlsVisible(true);
+        }
         if (playing && Banner.Visibility == Visibility.Visible && _bannerAction != null && BannerIcon.Symbol == SymbolRegular.ErrorCircle24)
             Banner.Visibility = Visibility.Collapsed;
     }
@@ -143,6 +234,13 @@ public partial class PlayerPage : Page
         SeekBar.Value = 0;
         Banner.Visibility = Visibility.Collapsed;
         _pendingResume = null;
+        if (cur == null)
+        {
+            if (_window.IsFullscreen) _window.SetFullscreen(false);
+            _window.ExitVideoOnly();
+        }
+        if (_window.IsVideoOnly || cur == null) PlaylistPanel.Visibility = Visibility.Collapsed;
+        SetControlsVisible(!_window.IsVideoOnly);
         _fitted = false;
         UpdateFavorite();
         QueueList.SelectedIndex = _player.Queue.Index;
@@ -196,23 +294,24 @@ public partial class PlayerPage : Page
 
     // ---- kontrol çubuğunu gizleme ----
 
-    private void SetControlsVisible(bool v)
+    private void SetControlsVisible(bool visible)
     {
-        if (_player.Current == null) v = true;
-        var vis = v ? Visibility.Visible : Visibility.Collapsed;
-        if (_player.Current != null) { TopBar.Visibility = vis; BottomBar.Visibility = vis; }
-        Overlay.Cursor = v ? null : Cursors.None;
+        _hideTimer.Stop();
+        _controlsVisible = visible && _player.Current != null;
+        TopBar.Visibility = BottomBar.Visibility = _controlsVisible ? Visibility.Visible : Visibility.Collapsed;
+        if (_pendingResume != null) Banner.Visibility = TopBar.Visibility;
+        Overlay.Cursor = visible || _player.Current == null ? null : Cursors.None;
+        if (!visible) GetCursorPos(out _hiddenAt);
+        if (_controlsVisible && _player.Player.IsPlaying) _hideTimer.Start();
     }
 
     private void Overlay_MouseMove(object sender, MouseEventArgs e)
     {
+        if (_player.Current == null) return;
+        // WPF pencere oluşturulurken ve yerleşim değişirken de MouseMove gönderebilir.
+        if (!_controlsVisible && GetCursorPos(out var pos) &&
+            Math.Abs(pos.X - _hiddenAt.X) < 4 && Math.Abs(pos.Y - _hiddenAt.Y) < 4) return;
         SetControlsVisible(true);
-        if (_player.Player.IsPlaying && !PlaylistPanel.IsMouseOver && !BottomBar.IsMouseOver)
-        {
-            _hideTimer.Stop();
-            _hideTimer.Start();
-        }
-        else _hideTimer.Stop();
     }
 
     private void Overlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -231,6 +330,9 @@ public partial class PlayerPage : Page
 
     private void Overlay_SizeChanged(object sender, SizeChangedEventArgs e)
     {
+        var compact = e.NewSize.Width < 1000;
+        VolumeText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        VolumeBar.Width = compact ? 66 : 110;
         _player.FillAspect = $"{(int)e.NewSize.Width}:{(int)Math.Max(1, e.NewSize.Height)}";
         if (_settings.Current.Video.AspectRatio == AspectRatio.Fill) _player.ApplyAspect(AspectRatio.Fill);
     }
@@ -253,21 +355,24 @@ public partial class PlayerPage : Page
         var url = InputDialog.Show("Ağ adresi aç", "Oynatılacak adres (http, https, rtsp, rtmp, udp...)", placeholder: "https://ornek.com/yayin.m3u8");
         if (url == null) return;
         if (!url.Contains("://")) url = "http://" + url;
-        _player.Play(MediaFiles.FromUrl(url));
+        _window.ExitVideoOnly();
+        _player.PlayIn(Video, MediaFiles.FromUrl(url));
     }
 
-    public void PlayPaths(IEnumerable<string> paths)
+    public void PlayPaths(IEnumerable<string> paths, bool fromWindows = false)
     {
         var all = paths.ToList();
         var subs = all.Where(p => MediaFiles.Subtitles.Contains(Path.GetExtension(p))).ToList();
         var items = MediaFiles.Expand(all);
         if (items.Count > 0)
         {
+            if (!fromWindows) _window.ExitVideoOnly();
+            if (subs.Count > 0) items[0] = items[0] with { Subtitles = subs };
             _player.Queue.Clear();
             _player.Queue.AddRange(items);
-            _player.PlayQueueIndex(0);
+            _player.PlayQueueIndexIn(Video, 0);
         }
-        if (subs.Count > 0 && _player.Current != null)
+        else if (subs.Count > 0 && _player.Current != null)
             foreach (var s in subs) _player.LoadSubtitle(s);
         if (items.Count == 0 && subs.Count == 0)
             ShowBanner("Desteklenen bir medya dosyası bulunamadı.", null, null, true);
@@ -320,28 +425,40 @@ public partial class PlayerPage : Page
         }
     }
 
-    /// <summary>Tam ekranda gezinme çerçevesinin iç boşluklarını yok sayıp pencereyi doldurur.</summary>
-    public void SetEdgeToEdge(bool on)
+    public void ApplyWindowMode()
     {
-        Root.Margin = new Thickness(0);
-        if (!on) return;
-        Dispatcher.BeginInvoke(() =>
-        {
-            if (Application.Current.MainWindow is not { } mw || !IsLoaded) return;
-            var p = TranslatePoint(new Point(0, 0), mw);
-            var right = mw.ActualWidth - p.X - ActualWidth;
-            var bottom = mw.ActualHeight - p.Y - ActualHeight;
-            Root.Margin = new Thickness(-p.X, -p.Y, -right, -bottom);
-        }, DispatcherPriority.Loaded);
+        if (_window.IsVideoOnly) EmptyState.Visibility = Visibility.Collapsed;
+        WindowActions.Visibility = BackToApp.Visibility = _window.IsVideoOnly && !_window.IsFullscreen
+            ? Visibility.Visible : Visibility.Collapsed;
+        FullscreenButton.Icon = new SymbolIcon(_window.IsFullscreen ? SymbolRegular.FullScreenMinimize24 : SymbolRegular.FullScreenMaximize24);
+        UpdateMaximizeButton();
+        SetControlsVisible(!_window.IsVideoOnly);
     }
 
-    public void ToggleFullscreen()
+    private void UpdateMaximizeButton()
     {
-        if (Application.Current.MainWindow is MainWindow mw)
-        {
-            mw.SetFullscreen(!mw.IsFullscreen);
-            FullscreenButton.Icon = new SymbolIcon(mw.IsFullscreen ? SymbolRegular.FullScreenMinimize24 : SymbolRegular.FullScreenMaximize24);
-        }
+        var maximized = _window.WindowState == WindowState.Maximized;
+        MaximizeButton.ToolTip = maximized ? "Önceki boyuta dön" : "Ekranı kapla";
+        MaximizeButton.Icon = new SymbolIcon(maximized ? SymbolRegular.SquareMultiple16 : SymbolRegular.Square16);
+    }
+
+    public void ToggleFullscreen() => _window.SetFullscreen(!_window.IsFullscreen);
+
+    private void BackToApp_Click(object sender, RoutedEventArgs e) => _window.ExitVideoOnly();
+    private void Minimize_Click(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(_window);
+    private void Close_Click(object sender, RoutedEventArgs e) => _window.Close();
+    private void Maximize_Click(object sender, RoutedEventArgs e)
+    {
+        if (_window.WindowState == WindowState.Maximized) SystemCommands.RestoreWindow(_window);
+        else SystemCommands.MaximizeWindow(_window);
+    }
+
+    private void Title_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_window.IsVideoOnly || _window.IsFullscreen) return;
+        e.Handled = true;
+        if (e.ClickCount == 2) Maximize_Click(sender, e);
+        else _window.DragMove();
     }
 
     private void VolumeBar_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -446,13 +563,15 @@ public partial class PlayerPage : Page
 
     public void ShowBanner(string text, string? action, Action? onAction, bool isError)
     {
+        if (isError) _pendingResume = null;
         BannerText.Text = text;
         BannerIcon.Symbol = isError ? SymbolRegular.ErrorCircle24 : SymbolRegular.Info24;
         _bannerAction = onAction;
         BannerAction.Content = action;
         BannerAction.Visibility = action == null ? Visibility.Collapsed : Visibility.Visible;
         Banner.Visibility = Visibility.Visible;
-        SetControlsVisible(true);
+        if (_pendingResume != null && !_controlsVisible) Banner.Visibility = Visibility.Collapsed;
+        else SetControlsVisible(true);
     }
 
     private void BannerAction_Click(object sender, RoutedEventArgs e)
@@ -482,10 +601,13 @@ public partial class PlayerPage : Page
             case PlayerAction.VolumeUp: _player.ChangeVolume(5); break;
             case PlayerAction.VolumeDown: _player.ChangeVolume(-5); break;
             case PlayerAction.Mute: _player.ToggleMute(); break;
-            case PlayerAction.Fullscreen: if (_player.Current != null) ToggleFullscreen(); break;
+            case PlayerAction.Fullscreen:
+                if (_player.Current != null) ToggleFullscreen();
+                return;
             case PlayerAction.ExitFullscreen:
-                if (Application.Current.MainWindow is MainWindow { IsFullscreen: true }) ToggleFullscreen();
-                break;
+                if (_window.IsFullscreen) ToggleFullscreen();
+                else _window.ExitVideoOnly();
+                return;
             case PlayerAction.Next: _player.Next(); break;
             case PlayerAction.Previous: _player.Previous(); break;
             case PlayerAction.OpenFile: OpenFiles(); break;

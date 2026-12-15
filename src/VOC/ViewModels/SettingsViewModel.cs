@@ -70,6 +70,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     public static List<Option> Rates { get; } = new[] { 0.5, 0.75, 1.0, 1.25, 1.5, 2.0 }.Select(r => new Option(r, $"{r:0.##}×")).ToList();
     public static List<Option> LiveFormats { get; } = [new(LiveFormat.Ts, "MPEG-TS (.ts)"), new(LiveFormat.Hls, "HLS (.m3u8)")];
     public static List<Option> RefreshHours { get; } = [new(6, "6 saat"), new(12, "12 saat"), new(24, "24 saat"), new(48, "2 gün"), new(168, "1 hafta")];
-    public static List<Option> CachingValues { get; } = new[] { 300, 1000, 1500, 3000, 5000, 10000 }.Select(i => new Option(i, $"{i} ms")).ToList();
+    public static List<Option> CachingValues { get; } = new[] { 300, 500, 750, 1000, 1500, 3000, 5000, 10000 }.Select(i => new Option(i, $"{i} ms")).ToList();
     public static List<Option> Timeouts { get; } = new[] { 10, 20, 30, 60 }.Select(i => new Option(i, $"{i} saniye")).ToList();
 }

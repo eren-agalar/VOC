@@ -19,16 +19,10 @@ public partial class LiveTvPage : Page
         _player = player;
         DataContext = vm;
         InitializeComponent();
-        Controls.BlackVideoBackground.Attach(PreviewVideo);
         IsVisibleChanged += (_, e) =>
         {
             if ((bool)e.NewValue) { _epgTimer!.Start(); return; }
             _epgTimer!.Stop();
-            // Sayfadan çıkarken önizleme sesi arkada çalmaya devam etmesin (oynatıcıya geçiş hariç).
-            Dispatcher.BeginInvoke(() =>
-            {
-                if (_player.BoundView == PreviewVideo) _player.Stop();
-            }, DispatcherPriority.ContextIdle);
         };
         _epgTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         _epgTimer.Tick += async (_, _) =>
@@ -55,10 +49,10 @@ public partial class LiveTvPage : Page
 
     private void Channels_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_vm.SelectedItem is not { } row) return;
-        PreviewHint.Visibility = Visibility.Collapsed;
-        if (_player.Current?.Source?.Id == row.Item.Id) _player.MoveVideoTo(PreviewVideo);
-        else _player.PlayIn(PreviewVideo, BrowserViewModel.ToRequest(row.Item));
+        if (_vm.SelectedItem is not { } row || Application.Current.MainWindow is not MainWindow mw) return;
+        mw.Player.ShowPreview(PreviewSlot, Watch);
+        if (!_player.IsActiveChannel(row.Item.Id))
+            _player.PlayIn(mw.Player.VideoSurface, BrowserViewModel.ToRequest(row.Item));
         _vm.RequestEpg(row);
     }
 
@@ -66,7 +60,7 @@ public partial class LiveTvPage : Page
     {
         if (_vm.SelectedItem is not { } row) return;
         if (Application.Current.MainWindow is not MainWindow mw) return;
-        if (_player.Current?.Source?.Id != row.Item.Id) _player.PlayIn(mw.Player.VideoSurface, BrowserViewModel.ToRequest(row.Item));
+        if (!_player.IsActiveChannel(row.Item.Id)) _player.PlayIn(mw.Player.VideoSurface, BrowserViewModel.ToRequest(row.Item));
         QueueSiblings(row);
         mw.NavigateToPlayer();
     }
@@ -75,8 +69,10 @@ public partial class LiveTvPage : Page
     private void QueueSiblings(ItemRow row)
     {
         var items = _vm.Items;
-        var idx = items.ToList().IndexOf(row);
-        if (idx < 0 || items.Count > 5000) return;
+        if (items.Count > 5000) return;
+        var idx = 0;
+        while (idx < items.Count && items[idx] != row) idx++;
+        if (idx == items.Count) return;
         _player.Queue.Clear();
         _player.Queue.AddRange(items.Select(r => BrowserViewModel.ToRequest(r.Item)));
         _player.Queue.JumpTo(idx);
@@ -94,8 +90,4 @@ public partial class LiveTvPage : Page
 
     private void Watch_Click(object sender, RoutedEventArgs e) => Watch();
 
-    private void Preview_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ClickCount == 2) Watch();
-    }
 }

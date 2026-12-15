@@ -17,6 +17,7 @@ public sealed class PlayerService : IDisposable
     private int _ticks;
     private LibVLC? _vlc;
     private Media? _media;
+    private volatile PlaybackTiming? _timing;
     private PlayRequest? _current;
     private readonly System.Windows.Threading.DispatcherTimer _resumeTimer;
 
@@ -39,6 +40,7 @@ public sealed class PlayerService : IDisposable
     public MediaPlayer Player { get; private set; } = null!;
     public PlayQueue Queue { get; }
     public PlayRequest? Current => _current;
+    public bool IsStarting => _startPending;
     public bool IsLive => _current?.Kind == MediaKind.Live;
 
     /// <summary>Motor yeniden oluşturulduğunda (ayar değişikliği) VideoView yeniden bağlanmalı.</summary>
@@ -115,7 +117,6 @@ public sealed class PlayerService : IDisposable
         {
             _startPending = false;
             _paused = false;
-            if (_repause) { _repause = false; Player.SetPause(true); }
             if (Player.Volume != Volume) Player.Volume = Volume; // yeni ses çıkışı istenen seviyede başlasın
             StateChanged?.Invoke();
         });
@@ -123,7 +124,7 @@ public sealed class PlayerService : IDisposable
         Player.Stopped += (_, _) => Ui(() => StateChanged?.Invoke());
         Player.LengthChanged += (_, e) => Interlocked.Exchange(ref _length, e.Length);
         Player.SeekableChanged += (_, e) => _seekable = e.Seekable != 0;
-        Player.Buffering += (_, _) => { };
+        Player.Buffering += (_, _) => _timing?.Buffering();
         Player.PositionChanged += (_, e) => Ui(() => PositionChanged?.Invoke(e.Position));
         Player.TimeChanged += (_, e) =>
         {
@@ -138,6 +139,8 @@ public sealed class PlayerService : IDisposable
         Player.Unmuted += (_, _) => Ui(() => StateChanged?.Invoke());
         Player.EncounteredError += (_, _) => Ui(() =>
         {
+            _startPending = false;
+            _channelActive = false;
             Error?.Invoke(IsLive ? "Yayın açılamadı. Kanal şu an yayında olmayabilir." : "Medya açılamadı.");
             StateChanged?.Invoke();
         });
@@ -151,6 +154,7 @@ public sealed class PlayerService : IDisposable
 
     private void OnEndReached()
     {
+        _channelActive = false;
         if (_current?.ResumeKey is { } key) _library.ClearResume(key);
         Queue.Repeat = _settings.Current.Playback.EndOfPlaylist == EndOfPlaylist.Repeat;
         var next = Queue.Next();
@@ -164,9 +168,10 @@ public sealed class PlayerService : IDisposable
     private long _length;
     private volatile bool _seekable;
     private bool _paused;
-    private bool _repause;
+    private bool _channelActive;
     private bool _startPending;
-    private TimeSpan? _pendingStartAt;
+    private LibVLCSharp.WPF.VideoView? BoundView { get; set; }
+    public bool IsActiveChannel(string id) => _channelActive && _current?.Source?.Id == id;
 
     /// <summary>Oynatma konumu (ms), olaylardan.</summary>
     public long Time => Interlocked.Read(ref _time);
@@ -181,7 +186,7 @@ public sealed class PlayerService : IDisposable
     public void PlayIn(LibVLCSharp.WPF.VideoView target, PlayRequest request, TimeSpan? startAt = null, bool replaceQueue = true)
     {
         if (replaceQueue) Queue.ReplaceWith(request);
-        Bind(target, stopCurrent: true);
+        Attach(target);
         WhenLoaded(target, () => Start(request, startAt));
     }
 
@@ -192,21 +197,40 @@ public sealed class PlayerService : IDisposable
         PlayIn(target, r, null, replaceQueue: false);
     }
 
-    private void Bind(LibVLCSharp.WPF.VideoView target, bool stopCurrent)
+    public void Attach(LibVLCSharp.WPF.VideoView target)
     {
         if (BoundView == target && target.MediaPlayer == Player) return;
-        if (stopCurrent && _current != null) { var p = Player; Enqueue(p.Stop); }
-        if (BoundView != null && BoundView != target) BoundView.MediaPlayer = null;
         BoundView = target;
         target.MediaPlayer = Player;
     }
 
-    private static void WhenLoaded(FrameworkElement target, Action a)
+    private Action? _cancelPendingPlay;
+
+    private void WhenLoaded(FrameworkElement target, Action start)
     {
-        if (target.IsLoaded) { Ui(a); return; }
-        RoutedEventHandler? h = null;
-        h = (_, _) => { target.Loaded -= h; a(); };
-        target.Loaded += h;
+        _cancelPendingPlay?.Invoke();
+        // Loaded tek başına yeterli değil. Gezinme sırasında HWND henüz 1x1 olabilir
+        // ve Direct3D bu boyutta video çıkışını başlatamaz.
+        bool Ready() => target.IsLoaded && target.IsVisible && target.IsArrangeValid &&
+                        target.ActualWidth > 1 && target.ActualHeight > 1;
+        if (Ready()) { start(); return; }
+
+        void Cancel()
+        {
+            target.LayoutUpdated -= OnLayout;
+            target.Loaded -= OnLoaded;
+            _cancelPendingPlay = null;
+        }
+        void OnLoaded(object sender, RoutedEventArgs e) => OnLayout(sender, e);
+        void OnLayout(object? sender, EventArgs e)
+        {
+            if (!Ready()) return;
+            Cancel();
+            start();
+        }
+        _cancelPendingPlay = Cancel;
+        target.Loaded += OnLoaded;
+        target.LayoutUpdated += OnLayout;
     }
 
     /// <summary>Oynatmayı durdurur ve oynatıcıyı boş duruma getirir.</summary>
@@ -253,16 +277,19 @@ public sealed class PlayerService : IDisposable
             return;
         }
         _startPending = true;
-        _pendingStartAt = startAt;
+        _channelActive = IsLive;
         _paused = false;
         Interlocked.Exchange(ref _time, startAt is { } st && st > TimeSpan.Zero ? (long)st.TotalMilliseconds : 0);
         Interlocked.Exchange(ref _length, 0);
         _seekable = false;
+        _timing?.Finish("replaced");
         _media = new Media(_vlc!, uri);
-        var net = _settings.Current.Network;
-        _media.AddOption($":network-caching={(r.Kind == MediaKind.Live ? net.LiveCachingMs : net.CachingMs)}");
-        _media.AddOption($":http-user-agent={net.UserAgent}");
-        _media.AddOption(":http-reconnect");
+        _timing = _settings.Current.Advanced.Logging || Environment.GetEnvironmentVariable("VOC_TIMINGS") == "1"
+            ? new PlaybackTiming(_media, uri.IsFile ? "file" : IsLive ? "live" : "vod")
+            : null;
+        foreach (var option in _settings.BuildMediaOptions(uri, r.Kind)) _media.AddOption(option);
+        foreach (var path in r.Subtitles)
+            _media.AddSlave(MediaSlaveType.Subtitle, 4, new Uri(Path.GetFullPath(path)));
         if (startAt is { } s && s > TimeSpan.Zero) _media.AddOption($":start-time={s.TotalSeconds:0}");
         var media = _media;
         var player = Player;
@@ -298,6 +325,9 @@ public sealed class PlayerService : IDisposable
 
     public void Stop()
     {
+        _cancelPendingPlay?.Invoke();
+        _channelActive = false;
+        _timing?.Finish("stopped");
         SaveResume();
         var p = Player;
         Enqueue(p.Stop);
@@ -372,37 +402,12 @@ public sealed class PlayerService : IDisposable
         else if (len > TimeSpan.Zero && pos >= len - TimeSpan.FromSeconds(60)) _library.ClearResume(key);
     }
 
-    /// <summary>Görüntünün çizildiği VideoView.</summary>
-    public LibVLCSharp.WPF.VideoView? BoundView { get; private set; }
-
-    /// <summary>
-    /// Görüntüyü başka bir VideoView'a taşır. LibVLC çizim penceresini oynatma sırasında değiştiremediği için
-    /// çalan medya hedef yüklendikten sonra kaldığı yerden yeniden başlatılır.
-    /// </summary>
-    public void MoveVideoTo(LibVLCSharp.WPF.VideoView target)
-    {
-        if (BoundView == target && target.MediaPlayer == Player) return;
-        // LibVLC durumu yerine kendi izlediğimiz durum: kuyruktaki Play henüz çalışmamış olabilir.
-        var restart = _current != null && (_startPending || Player.IsPlaying || _paused);
-        // Bekleyen başlatmada istenen konum korunur (null ise kaldığı yer önerisi yeniden gösterilir).
-        TimeSpan? at = _startPending ? _pendingStartAt
-            : IsLive ? TimeSpan.Zero
-            : TimeSpan.FromMilliseconds(Time);
-        var wasPaused = _paused && !IsLive;
-        Bind(target, stopCurrent: restart);
-        if (!restart) return;
-        var req = _current!;
-        WhenLoaded(target, () =>
-        {
-            Start(req, at);
-            _repause = wasPaused; // oynamaya başlayınca yeniden duraklat (Playing olayında)
-        });
-    }
-
     public bool TakeSnapshot(string path) => Player.TakeSnapshot(0, path, 0, 0);
 
     public void Dispose()
     {
+        _cancelPendingPlay?.Invoke();
+        _timing?.Finish("closed");
         SaveResume();
         _library.Save();
         _resumeTimer.Stop();

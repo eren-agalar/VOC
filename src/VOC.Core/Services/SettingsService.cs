@@ -64,14 +64,26 @@ public sealed class SettingsService
         Changed?.Invoke();
     }
 
+    public string[] BuildMediaOptions(Uri uri, MediaKind kind)
+    {
+        if (uri.IsFile) return [];
+        var network = Current.Network;
+        var live = kind == MediaKind.Live;
+        var options = new List<string> { $":network-caching={(live ? network.LiveCachingMs : network.CachingMs)}" };
+        if (live) options.Add($":live-caching={network.LiveCachingMs}");
+        if (uri.Scheme is "http" or "https")
+        {
+            options.Add($":http-user-agent={network.UserAgent}");
+            options.Add(":http-reconnect");
+        }
+        return options.ToArray();
+    }
+
     public string[] BuildLibVlcOptions()
     {
         var s = Current;
         var o = new List<string>
         {
-            $"--network-caching={s.Network.CachingMs}",
-            $"--live-caching={s.Network.LiveCachingMs}",
-            $"--http-user-agent={s.Network.UserAgent}",
             $"--subsdec-encoding={s.Subtitle.Encoding}",
             "--avcodec-hw=" + s.Video.HardwareDecoding switch
             {

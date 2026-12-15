@@ -82,6 +82,15 @@ public partial class SettingsPage : Page
             Theme.Apply(t, Application.Current.MainWindow);
     }
 
+    private void CacheProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: CacheProfile profile }) return;
+        _vm.Draft.Network.ApplyProfile(profile);
+        VodCache.GetBindingExpression(ComboBox.SelectedValueProperty)?.UpdateTarget();
+        LiveCache.GetBindingExpression(ComboBox.SelectedValueProperty)?.UpdateTarget();
+        StatusText.Text = "Önbellek süreleri değiştirildi. Uygulamak için Kaydet'e basın.";
+    }
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         StopCapture();

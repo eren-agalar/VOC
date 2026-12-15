@@ -1,23 +1,35 @@
 using System.IO;
 using VOC.Core.Models;
-using VOC.Core.Services;
 
-namespace VOC.Services;
+namespace VOC.Core.Services;
 
 public static class MediaFiles
 {
-    public static readonly HashSet<string> VideoAudio = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> Video = new(StringComparer.OrdinalIgnoreCase)
     {
         ".mp4", ".mkv", ".avi", ".mov", ".wmv", ".flv", ".webm", ".m4v", ".mpg", ".mpeg", ".ts", ".m2ts", ".mts",
         ".3gp", ".ogv", ".vob", ".divx", ".rm", ".rmvb", ".asf", ".f4v",
+        ".3g2", ".mxf", ".m2v", ".m1v", ".mpv", ".m2t", ".mpe", ".qt", ".ogm",
+        ".dv", ".tod", ".hevc", ".h264", ".h265", ".av1", ".ivf", ".wtv", ".dvr-ms", ".y4m",
+    };
+
+    private static readonly HashSet<string> VideoAudio = new(Video, StringComparer.OrdinalIgnoreCase)
+    {
         ".mp3", ".flac", ".wav", ".aac", ".m4a", ".ogg", ".opus", ".wma", ".ac3", ".dts", ".mka", ".ape",
     };
 
     public static readonly HashSet<string> Subtitles = new(StringComparer.OrdinalIgnoreCase) { ".srt", ".ass", ".ssa", ".vtt", ".sub" };
     public static readonly HashSet<string> Playlists = new(StringComparer.OrdinalIgnoreCase) { ".m3u", ".m3u8" };
 
-    public const string OpenFilter =
-        "Medya dosyaları|*.mp4;*.mkv;*.avi;*.mov;*.wmv;*.flv;*.webm;*.m4v;*.mpg;*.mpeg;*.ts;*.m2ts;*.mts;*.3gp;*.ogv;*.vob;*.mp3;*.flac;*.wav;*.aac;*.m4a;*.ogg;*.opus;*.wma;*.mka;*.m3u;*.m3u8|Tüm dosyalar|*.*";
+    public static readonly string OpenFilter =
+        "Medya dosyaları|" + string.Join(';', VideoAudio.Concat(Playlists).Select(ext => "*" + ext)) + "|Tüm dosyalar|*.*";
+
+    /// <summary>Windows'tan gelen açma isteğinde ilk oynatılacak dosya görünümü belirler.</summary>
+    public static bool IsVideoLaunch(IEnumerable<string> paths)
+    {
+        var first = paths.FirstOrDefault(p => !Subtitles.Contains(Path.GetExtension(p)));
+        return first != null && !first.Contains("://") && Video.Contains(Path.GetExtension(first)) && !Directory.Exists(first);
+    }
 
     public const string SubtitleFilter = "Altyazı|*.srt;*.ass;*.ssa;*.vtt;*.sub|Tüm dosyalar|*.*";
 

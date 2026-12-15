@@ -16,10 +16,43 @@
             <Setter Property="FontSize" Value="20" />
             <Setter Property="Focusable" Value="False" />
         </Style>
+        <Style x:Key="OpenAction" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+            <Setter Property="Padding" Value="20,12" />
+            <Setter Property="Margin" Value="5,0" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style x:Key="Keycap" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1,1,1,2" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="7,3" />
+            <Setter Property="Margin" Value="0,0,7,0" />
+        </Style>
+        <LinearGradientBrush x:Key="Signal" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Offset="0" Color="#407C3AED" />
+            <GradientStop Offset="0.65" Color="#BD945FF9" />
+            <GradientStop Offset="1" Color="#BDEC4899" />
+        </LinearGradientBrush>
+        <Style x:Key="Wave" TargetType="Path">
+            <Setter Property="Stroke" Value="{StaticResource Signal}" />
+            <Setter Property="StrokeThickness" Value="3.5" />
+            <Setter Property="StrokeStartLineCap" Value="Round" />
+            <Setter Property="StrokeEndLineCap" Value="Round" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Data" Value="M0,39v2 M7,39v2 M14,38v4 M21,36v8 M28,38v4 M35,39v2 M42,36v8 M49,34v12 M56,30v20 M63,34v12 M70,37v6 M77,32v16 M84,23v34 M91,30v20 M98,36v8 M105,38v4 M112,33v14 M119,24v32 M126,15v50 M133,21v38 M140,31v18 M147,28v24 M154,11v58 M161,1v78 M168,17v46 M175,31v18 M182,23v34 M189,14v52 M196,25v30 M203,34v12 M210,31v18 M217,35v10 M224,38v4" />
+        </Style>
     </Page.Resources>
 
     <Grid x:Name="Root" Background="Black" ClipToBounds="True">
         <vlc:VideoView x:Name="Video" Background="Black">
+            <Grid x:Name="SurfaceContent">
+            <Border x:Name="VideoMargins" BorderBrush="Black" IsHitTestVisible="False" SnapsToDevicePixels="True" />
+            <Grid x:Name="PreviewOverlay" Background="#01000000" Visibility="Collapsed" Cursor="Hand"
+                  ToolTip="Oynatıcıda izlemek için çift tıklayın" MouseLeftButtonDown="Preview_MouseLeftButtonDown" />
             <Grid x:Name="Overlay" Background="#01000000" Focusable="True" AllowDrop="True"
                   MouseMove="Overlay_MouseMove" MouseLeftButtonDown="Overlay_MouseLeftButtonDown"
                   MouseWheel="Overlay_MouseWheel" Drop="Overlay_Drop" DragOver="Overlay_DragOver"
@@ -27,24 +60,49 @@
 
                 <!-- Boş durum -->
                 <Grid x:Name="EmptyState" Background="{DynamicResource ApplicationBackgroundBrush}">
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                        <Image Source="pack://application:,,,/Assets/voc.png" Width="112" Height="112" />
-                        <TextBlock Text="VOC" FontSize="40" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,2"
-                                   Foreground="{StaticResource VocGradient}" />
-                        <TextBlock Text="Bir dosyayı ya da klasörü buraya sürükleyin" HorizontalAlignment="Center" Opacity="0.7"
-                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,20" />
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <ui:Button Content="Dosya aç" Icon="{ui:SymbolIcon Document24}" Appearance="Primary" Click="OpenFile_Click" Margin="4" />
-                            <ui:Button Content="Klasör aç" Icon="{ui:SymbolIcon Folder24}" Click="OpenFolder_Click" Margin="4" />
-                            <ui:Button Content="Ağ adresi aç" Icon="{ui:SymbolIcon Globe24}" Click="OpenUrl_Click" Margin="4" />
+                    <Rectangle IsHitTestVisible="False">
+                        <Rectangle.Fill>
+                            <RadialGradientBrush Center="0.5,0.36" GradientOrigin="0.5,0.36" RadiusX="0.52" RadiusY="0.65">
+                                <GradientStop Color="#268B5CF6" Offset="0" />
+                                <GradientStop Color="#0C8B5CF6" Offset="0.52" />
+                                <GradientStop Color="#008B5CF6" Offset="1" />
+                            </RadialGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,38">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,24" IsHitTestVisible="False">
+                            <Path Style="{StaticResource Wave}" />
+                            <Image Source="pack://application:,,,/Assets/voc.png" Width="104" Height="104" Margin="20,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                            <Path Style="{StaticResource Wave}" RenderTransformOrigin="0.5,0.5">
+                                <Path.RenderTransform><ScaleTransform ScaleX="-1" /></Path.RenderTransform>
+                            </Path>
                         </StackPanel>
-                        <TextBlock Text="Ctrl+O dosya  •  Ctrl+N ağ adresi  •  Space oynat/duraklat  •  F tam ekran" HorizontalAlignment="Center"
-                                   FontSize="12" Opacity="0.5" Margin="0,18,0,0" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="Ne izlemek istersin?" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="32" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                        <TextBlock Text="Bir video veya klasörü buraya sürükle." HorizontalAlignment="Center" FontSize="16" Margin="0,8,0,28"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <ui:Button Style="{StaticResource OpenAction}" Content="Dosya aç" Icon="{ui:SymbolIcon Document24}"
+                                       Appearance="Primary" Foreground="White" Background="#7235DE" Click="OpenFile_Click" />
+                            <ui:Button Style="{StaticResource OpenAction}" Content="Klasör aç" Icon="{ui:SymbolIcon Folder24}" Click="OpenFolder_Click" />
+                            <ui:Button Style="{StaticResource OpenAction}" Content="Ağ adresi aç" Icon="{ui:SymbolIcon Globe24}" Click="OpenUrl_Click" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="24,0,0,32"
+                                TextElement.Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextElement.FontSize="12">
+                        <Border Style="{StaticResource Keycap}"><TextBlock x:Name="FileKey" /></Border>
+                        <TextBlock Text="Dosya aç" VerticalAlignment="Center" Margin="0,0,24,0" />
+                        <Border Style="{StaticResource Keycap}"><TextBlock x:Name="UrlKey" /></Border>
+                        <TextBlock Text="Ağ adresi aç" VerticalAlignment="Center" Margin="0,0,24,0" />
+                        <Border Style="{StaticResource Keycap}"><TextBlock x:Name="PlayKey" /></Border>
+                        <TextBlock Text="Oynat / duraklat" VerticalAlignment="Center" Margin="0,0,24,0" />
+                        <Border Style="{StaticResource Keycap}"><TextBlock x:Name="FullKey" /></Border>
+                        <TextBlock Text="Tam ekran" VerticalAlignment="Center" Margin="0,0,24,0" />
                     </StackPanel>
                 </Grid>
 
                 <!-- Üst çubuk -->
-                <Border x:Name="TopBar" VerticalAlignment="Top" Padding="20,14,12,28" IsHitTestVisible="True">
+                <Border x:Name="TopBar" VerticalAlignment="Top" Padding="20,14,12,28" Visibility="Collapsed">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                             <GradientStop Offset="0" Color="#B0000000" />
@@ -52,11 +110,18 @@
                         </LinearGradientBrush>
                     </Border.Background>
                     <DockPanel>
+                        <ui:Button x:Name="BackToApp" DockPanel.Dock="Left" Style="{StaticResource OverlayButton}" Margin="0,0,10,0"
+                                   Visibility="Collapsed" Icon="{ui:SymbolIcon ArrowLeft24}" ToolTip="VOC'a dön" Click="BackToApp_Click" />
+                        <StackPanel x:Name="WindowActions" DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0" Visibility="Collapsed">
+                            <ui:Button Style="{StaticResource OverlayButton}" Icon="{ui:SymbolIcon Subtract16}" ToolTip="Simge durumuna küçült" Click="Minimize_Click" />
+                            <ui:Button x:Name="MaximizeButton" Style="{StaticResource OverlayButton}" Icon="{ui:SymbolIcon Square16}" ToolTip="Ekranı kapla" Click="Maximize_Click" />
+                            <ui:Button Style="{StaticResource OverlayButton}" Icon="{ui:SymbolIcon Dismiss16}" ToolTip="Kapat" Click="Close_Click" />
+                        </StackPanel>
                         <ui:Button x:Name="PlaylistToggle" DockPanel.Dock="Right" Style="{StaticResource OverlayButton}"
                                    Icon="{ui:SymbolIcon TextBulletListLtr24}" ToolTip="Oynatma listesi" Click="PlaylistToggle_Click" />
                         <ui:Button x:Name="FavoriteButton" DockPanel.Dock="Right" Style="{StaticResource OverlayButton}"
                                    Icon="{ui:SymbolIcon Star24}" ToolTip="Favorilere ekle" Click="Favorite_Click" Visibility="Collapsed" />
-                        <StackPanel VerticalAlignment="Center">
+                        <StackPanel VerticalAlignment="Center" Background="Transparent" MouseLeftButtonDown="Title_MouseLeftButtonDown">
                             <TextBlock x:Name="TitleText" Foreground="White" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                             <TextBlock x:Name="SubtitleText" Foreground="#CCFFFFFF" FontSize="13" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
@@ -75,7 +140,7 @@
                 </Border>
 
                 <!-- Alt kontrol çubuğu -->
-                <Border x:Name="BottomBar" VerticalAlignment="Bottom" Padding="18,36,18,12">
+                <Border x:Name="BottomBar" VerticalAlignment="Bottom" Padding="18,36,18,12" Visibility="Collapsed">
                     <Border.Resources>
                         <!-- Video üstünde her iki temada da görünsün: açık temanın koyu iz rengi siyah zeminde kayboluyordu -->
                         <SolidColorBrush x:Key="SliderTrackFill" Color="#66FFFFFF" />
@@ -177,6 +242,7 @@
                         </ListBox>
                     </DockPanel>
                 </Border>
+            </Grid>
             </Grid>
         </vlc:VideoView>
     </Grid>

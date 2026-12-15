@@ -9,33 +9,102 @@
         WindowBackdropType="Mica"
         WindowCornerPreference="Round"
         Icon="pack://application:,,,/Assets/voc.ico">
+    <ui:FluentWindow.Resources>
+        <Style x:Key="Section" TargetType="RadioButton">
+            <Setter Property="GroupName" Value="Sections" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Padding" Value="{DynamicResource SectionPadding}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="AutomationProperties.Name" Value="{Binding Content, RelativeSource={RelativeSource Self}}" />
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <EventSetter Event="Checked" Handler="Section_Checked" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Background="Transparent">
+                            <Border x:Name="Highlight" Margin="1,10" CornerRadius="8" BorderThickness="1"
+                                    Padding="{TemplateBinding Padding}">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                    <ui:SymbolIcon x:Name="Glyph" Symbol="{Binding}" FontSize="19" Foreground="{TemplateBinding Foreground}"
+                                                   Visibility="{DynamicResource SectionIconVisibility}" Margin="0,0,7,0" />
+                                    <TextBlock x:Name="Label" Text="{TemplateBinding Content}" FontFamily="Segoe UI Variable Text, Segoe UI"
+                                               Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="Indicator" Background="{StaticResource VocGradient}" Visibility="Collapsed"
+                                    Height="3" VerticalAlignment="Bottom" CornerRadius="1.5" Margin="9,0" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Highlight" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Highlight" Property="BorderBrush" Value="{StaticResource VocAccent}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <Setter TargetName="Indicator" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Glyph" Property="Foreground" Value="{StaticResource VocAccent}" />
+                                <Setter TargetName="Glyph" Property="Filled" Value="True" />
+                            </Trigger>
+                            <Trigger Property="Tag" Value="{x:Type views:ProfilesPage}">
+                                <Setter TargetName="Glyph" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Glyph" Property="Margin" Value="0" />
+                                <Setter TargetName="Label" Property="Margin" Value="7,0,0,0" />
+                                <Setter TargetName="Label" Property="Visibility" Value="{DynamicResource SectionIconVisibility}" />
+                            </Trigger>
+                            <Trigger Property="Tag" Value="{x:Type views:SettingsPage}">
+                                <Setter TargetName="Glyph" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Glyph" Property="Margin" Value="0" />
+                                <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </ui:FluentWindow.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-
-        <ui:NavigationView x:Name="RootNavigation" x:FieldModifier="public" Grid.Row="1"
-                           PaneDisplayMode="Left" IsBackButtonVisible="Collapsed"
-                           OpenPaneLength="210" IsPaneToggleVisible="True">
-            <ui:NavigationView.MenuItems>
-                <ui:NavigationViewItem Content="Oynatıcı" Icon="{ui:SymbolIcon PlayCircle24}" TargetPageType="{x:Type views:PlayerPage}" />
-                <ui:NavigationViewItem Content="Canlı TV" Icon="{ui:SymbolIcon Tv24}" TargetPageType="{x:Type views:LiveTvPage}" />
-                <ui:NavigationViewItem Content="Filmler" Icon="{ui:SymbolIcon MoviesAndTv24}" TargetPageType="{x:Type views:MoviesPage}" />
-                <ui:NavigationViewItem Content="Diziler" Icon="{ui:SymbolIcon VideoClip24}" TargetPageType="{x:Type views:SeriesPage}" />
-                <ui:NavigationViewItem Content="Favoriler" Icon="{ui:SymbolIcon Star24}" TargetPageType="{x:Type views:FavoritesPage}" />
-                <ui:NavigationViewItem Content="Son İzlenenler" Icon="{ui:SymbolIcon History24}" TargetPageType="{x:Type views:RecentsPage}" />
-            </ui:NavigationView.MenuItems>
-            <ui:NavigationView.FooterMenuItems>
-                <ui:NavigationViewItem Content="Listeler" Icon="{ui:SymbolIcon List24}" TargetPageType="{x:Type views:ProfilesPage}" />
-                <ui:NavigationViewItem Content="Ayarlar" Icon="{ui:SymbolIcon Settings24}" TargetPageType="{x:Type views:SettingsPage}" />
-            </ui:NavigationView.FooterMenuItems>
-        </ui:NavigationView>
-
-        <ui:TitleBar x:Name="TitleBar" Grid.Row="0" Title="VOC">
-            <ui:TitleBar.Icon>
-                <ui:ImageIcon Source="pack://application:,,,/Assets/voc.png" />
-            </ui:TitleBar.Icon>
-        </ui:TitleBar>
+        <Border x:Name="ShellHeader" Height="62" BorderThickness="0,0,0,1" Visibility="Collapsed"
+                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Background="{DynamicResource ApplicationBackgroundBrush}">
+            <!-- TitleBar, kendi içerik alanlarının dışını pencere sürükleme bölgesi sayar. -->
+            <ui:TitleBar Title="" Height="61">
+                <ui:TitleBar.Header>
+                    <StackPanel Orientation="Horizontal" Height="61">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
+                            <Image Source="pack://application:,,,/Assets/voc.png" Width="34" Height="34" RenderOptions.BitmapScalingMode="HighQuality" />
+                            <TextBlock Text="VOC" FontSize="21" FontWeight="Bold" FontFamily="Segoe UI Variable Display, Segoe UI"
+                                       Margin="6,0,20,0" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Border Width="1" Height="23" Background="{DynamicResource DividerStrokeColorDefaultBrush}" Margin="0,0,10,0" />
+                        <StackPanel x:Name="Sections" Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Section}" Content="Oynatıcı" DataContext="{x:Static ui:SymbolRegular.PlayCircle24}" Tag="{x:Type views:PlayerPage}" />
+                            <RadioButton Style="{StaticResource Section}" Content="Canlı TV" DataContext="{x:Static ui:SymbolRegular.Tv24}" Tag="{x:Type views:LiveTvPage}" />
+                            <RadioButton Style="{StaticResource Section}" Content="Filmler" DataContext="{x:Static ui:SymbolRegular.MoviesAndTv24}" Tag="{x:Type views:MoviesPage}" />
+                            <RadioButton Style="{StaticResource Section}" Content="Diziler" DataContext="{x:Static ui:SymbolRegular.VideoClip24}" Tag="{x:Type views:SeriesPage}" />
+                            <RadioButton Style="{StaticResource Section}" Content="Favoriler" DataContext="{x:Static ui:SymbolRegular.Star24}" Tag="{x:Type views:FavoritesPage}" />
+                            <RadioButton Style="{StaticResource Section}" Content="Son İzlenenler" DataContext="{x:Static ui:SymbolRegular.History24}" Tag="{x:Type views:RecentsPage}" />
+                        </StackPanel>
+                    </StackPanel>
+                </ui:TitleBar.Header>
+                <ui:TitleBar.TrailingContent>
+                    <StackPanel x:Name="Tools" Orientation="Horizontal" Height="61" Margin="0,0,14,0">
+                        <RadioButton Style="{StaticResource Section}" Content="Listeler" ToolTip="Listeler" DataContext="{x:Static ui:SymbolRegular.List24}" Tag="{x:Type views:ProfilesPage}" />
+                        <RadioButton Style="{StaticResource Section}" Content="Ayarlar" ToolTip="Ayarlar" DataContext="{x:Static ui:SymbolRegular.Settings24}" Tag="{x:Type views:SettingsPage}" />
+                    </StackPanel>
+                </ui:TitleBar.TrailingContent>
+            </ui:TitleBar>
+        </Border>
+        <Frame x:Name="PageHost" Grid.Row="1" NavigationUIVisibility="Hidden" JournalOwnership="OwnsJournal"
+               BorderThickness="0" Focusable="False" />
+        <!-- LibVLC'nin çizim penceresi sayfa değişimlerinde aynı HWND üzerinde kalır. -->
+        <Canvas x:Name="VideoLayer" Grid.RowSpan="2" ClipToBounds="True" />
     </Grid>
 </ui:FluentWindow>

@@ -15,14 +15,9 @@
             <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
                 <Image Source="pack://application:,,,/Assets/voc.png" Width="64" Height="64" />
                 <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
-                    <TextBlock x:Name="Heading" FontSize="22" FontWeight="SemiBold" Text="VOC açılıyor" />
-                    <TextBlock x:Name="SubHeading" Opacity="0.7" Margin="0,2,0,0" Text="Güncellemeler denetleniyor…" TextWrapping="Wrap" />
+                    <TextBlock x:Name="Heading" FontSize="22" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SubHeading" Opacity="0.7" Margin="0,2,0,0" TextWrapping="Wrap" />
                 </StackPanel>
-            </StackPanel>
-
-            <!-- Denetleniyor -->
-            <StackPanel x:Name="CheckingPanel" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,4">
-                <ui:ProgressRing IsIndeterminate="True" Width="28" Height="28" />
             </StackPanel>
 
             <!-- Güncelleme -->

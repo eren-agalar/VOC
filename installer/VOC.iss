@@ -3,10 +3,12 @@
 
 #define AppName "VOC"
 #ifndef AppVersion
-  #define AppVersion "1.0.1"
+  #define AppVersion "1.0.5"
 #endif
 #define AppExe "VOC.exe"
-#define SourceDir "..\dist\VOC-sc"
+#ifndef SourceDir
+  #define SourceDir "..\dist\VOC-sc"
+#endif
 
 [Setup]
 AppId={{5B8E2F4A-9C1D-4E7B-A3F6-0D2C8B1E7A55}

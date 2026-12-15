@@ -14,7 +14,6 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        LibVLCSharp.Shared.Core.Initialize();
         // Beklenmeyen hata uygulamayı kapatmasın: günlüğe yaz, kullanıcıya bildir.
         DispatcherUnhandledException += (_, ex) =>
         {
@@ -34,31 +33,30 @@ public partial class App : Application
             System.Diagnostics.PresentationTraceSources.DataBindingSource.Switch.Level = System.Diagnostics.SourceLevels.Warning;
             System.Diagnostics.Trace.AutoFlush = true;
         }
-        var sc = new ServiceCollection();
-        ConfigureServices(sc);
-        Services = sc.BuildServiceProvider();
-
-        var settings = Services.GetRequiredService<SettingsService>();
+        var settings = new SettingsService(AppPaths.Root);
         var devRun = DevSnapshot.Enabled || Environment.GetEnvironmentVariable("VOC_TOPMOST") == "1";
         if (settings.Current.Interface.SingleInstance && !devRun && !SingleInstance.TryBecomePrimary(e.Args))
         {
             Shutdown();
             return;
         }
+        // İkinci süreç yalnız dosya adını iletir. Motoru ve profilleri baştan yüklemez.
+        LibVLCSharp.Shared.Core.Initialize();
+        var sc = new ServiceCollection();
+        ConfigureServices(sc, settings);
+        Services = sc.BuildServiceProvider();
         var theme = DevSnapshot.ThemeName switch
         {
             "Light" => AppTheme.Light,
             "Dark" => AppTheme.Dark,
             _ => settings.Current.Interface.Theme,
         };
-        // Güncelleme ekranı ana pencereden önce açılabileceği için uygulama, pencere kapanınca kendiliğinden kapanmasın.
-        ShutdownMode = ShutdownMode.OnExplicitShutdown;
-        Theme.Apply(theme);
-        _ = StartAsync(e.Args, theme, settings, devRun);
+        ShowMain(e.Args, theme, settings, devRun);
+        if (UpdatesEnabled(devRun)) _ = CheckForUpdatesAsync(_closing.Token);
     }
 
     private bool _mainShown;
-    private System.Windows.Threading.DispatcherTimer? _updateTimer;
+    private readonly CancellationTokenSource _closing = new();
     private bool _updating;
 
     /// <summary>Güncellemeler açık mı? Geliştirme çalıştırmalarında ve VOC_NO_UPDATE ile kapalıdır.</summary>
@@ -89,43 +87,24 @@ public partial class App : Application
     private static Version CurrentVersion => typeof(App).Assembly.GetName().Version ?? new Version(0, 0, 0);
 
     /// <summary>Yeni sürüm denetimi; ağ hatasında null (çevrimdışı kullanıma izin verilir).</summary>
-    private static async Task<UpdateInfo?> TryCheckAsync(UpdateService svc, TimeSpan timeout)
+    private static async Task<UpdateInfo?> TryCheckAsync(UpdateService svc, TimeSpan timeout, CancellationToken closing)
     {
-        using var cts = new CancellationTokenSource(timeout);
-        try { return await svc.CheckAsync(CurrentVersion, cts.Token); }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException or System.Text.Json.JsonException)
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(closing);
+        cts.CancelAfter(timeout);
+        try { return await svc.CheckAsync(CurrentVersion, cts.Token).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException
+                                   or InvalidOperationException or OverflowException or System.IO.IOException)
         {
             return null;
         }
     }
 
-    private async Task StartAsync(string[] args, AppTheme theme, SettingsService settings, bool devRun)
-    {
-        if (UpdatesEnabled(devRun))
-        {
-            var svc = CreateUpdateService();
-            var splash = new Views.UpdateWindow(svc);
-            splash.ShowChecking();
-            splash.Show();
-            var info = await TryCheckAsync(svc, TimeSpan.FromSeconds(6));
-            if (info != null)
-            {
-                _updating = true;
-                splash.StartUpdate(info); // zorunlu: ana pencere hiç açılmaz
-                return;
-            }
-            splash.Close();
-            StartPeriodicChecks(svc);
-        }
-        ShowMain(args, theme, settings);
-    }
-
-    private void ShowMain(string[] args, AppTheme theme, SettingsService settings)
+    private void ShowMain(string[] args, AppTheme theme, SettingsService settings, bool devRun)
     {
         var window = Services.GetRequiredService<MainWindow>();
-        if (!(DevSnapshot.Enabled || Environment.GetEnvironmentVariable("VOC_TOPMOST") == "1")) SingleInstance.Listen(a =>
+        if (settings.Current.Interface.SingleInstance && !devRun) SingleInstance.Listen(a =>
         {
-            if (_updating) return;
+            if (_updating || _closing.IsCancellationRequested) return;
             window.OpenStartupArgs(a);
             if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
             window.Activate();
@@ -133,43 +112,53 @@ public partial class App : Application
         Theme.Apply(theme, window);
         settings.Changed += () => Theme.Apply(settings.Current.Interface.Theme, window);
         MainWindow = window;
-        ShutdownMode = ShutdownMode.OnMainWindowClose;
+        window.Closed += (_, _) => _closing.Cancel();
         _mainShown = true;
         if (Environment.GetEnvironmentVariable("VOC_TOPMOST") == "1") window.Topmost = true;
+        window.StartupArgs = args;
         window.Show();
-        window.OpenStartupArgs(args);
         if (DevSnapshot.Enabled) DevSnapshot.Schedule(window);
         else _ = DevSnapshot.RunStepsAsync(window);
     }
 
-    /// <summary>Program açık kaldıkça yeni sürüm yayınlanırsa da güncelleme zorunlu tutulur.</summary>
-    private void StartPeriodicChecks(UpdateService svc)
+    /// <summary>Denetimler çakışmaz. Sadece yeni sürüm bulunduğunda arayüze müdahale edilir.</summary>
+    private async Task CheckForUpdatesAsync(CancellationToken closing)
     {
         var interval = TimeSpan.FromHours(3);
 #if DEBUG
-        if (double.TryParse(Environment.GetEnvironmentVariable("VOC_UPDATE_INTERVAL_SEC"), out var sec)) interval = TimeSpan.FromSeconds(sec);
+        if (double.TryParse(Environment.GetEnvironmentVariable("VOC_UPDATE_INTERVAL_SEC"), out var sec) && sec > 0)
+            interval = TimeSpan.FromSeconds(sec);
 #endif
-        _updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = interval };
-        _updateTimer.Tick += async (_, _) =>
+        try
         {
-            if (_updating) return;
-            var info = await TryCheckAsync(svc, TimeSpan.FromSeconds(15));
-            if (info == null || _updating) return;
-            _updating = true;
-            _updateTimer.Stop();
-            Services.GetRequiredService<PlayerService>().Stop();
-            var main = MainWindow;
-            if (main is MainWindow mw && mw.IsFullscreen) mw.SetFullscreen(false);
-            if (main != null) main.IsEnabled = false;
-            var win = new Views.UpdateWindow(svc) { Owner = main, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-            win.Show();
-            win.StartUpdate(info);
-        };
-        _updateTimer.Start();
+            var svc = await Task.Run(CreateUpdateService, closing);
+            var timeout = TimeSpan.FromSeconds(6);
+            while (!closing.IsCancellationRequested)
+            {
+                var info = await Task.Run(() => TryCheckAsync(svc, timeout, closing), closing);
+                if (closing.IsCancellationRequested || Dispatcher.HasShutdownStarted) return;
+                if (info != null)
+                {
+                    if (MainWindow is not MainWindow main || !main.IsLoaded) return;
+                    _updating = true;
+                    Services.GetRequiredService<PlayerService>().Stop();
+                    if (main.IsFullscreen) main.SetFullscreen(false);
+                    main.IsEnabled = false;
+                    var win = new Views.UpdateWindow(svc) { Owner = main, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+                    win.Show();
+                    win.StartUpdate(info);
+                    return;
+                }
+                await Task.Delay(interval, closing);
+                timeout = TimeSpan.FromSeconds(15);
+            }
+        }
+        catch (OperationCanceledException) when (closing.IsCancellationRequested) { }
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _closing.Cancel();
         if (Services != null && _mainShown)
         {
             Services.GetRequiredService<PlayerService>().Dispose();
@@ -178,10 +167,10 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    private static void ConfigureServices(IServiceCollection sc)
+    private static void ConfigureServices(IServiceCollection sc, SettingsService settings)
     {
         var root = AppPaths.Root;
-        sc.AddSingleton(new SettingsService(root));
+        sc.AddSingleton(settings);
         sc.AddSingleton(new ProfileStore(root));
         sc.AddSingleton(new LibraryStore(root));
         sc.AddSingleton(sp =>

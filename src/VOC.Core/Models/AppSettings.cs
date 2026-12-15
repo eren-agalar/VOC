@@ -1,6 +1,7 @@
 namespace VOC.Core.Models;
 
 public enum LiveFormat { Ts, Hls }
+public enum CacheProfile { LowLatency, Balanced, Stable }
 public enum HardwareDecoding { Auto, D3D11, Dxva2, Off }
 public enum AspectRatio { Default, R16x9, R4x3, R21x9, Fill }
 public enum DeinterlaceMode { Off, Auto, On }
@@ -67,8 +68,19 @@ public sealed class PlaybackSettings
 
 public sealed class NetworkSettings
 {
-    public int CachingMs { get; set; } = 1500;
-    public int LiveCachingMs { get; set; } = 3000;
+    public NetworkSettings() => ApplyProfile(CacheProfile.Balanced);
+
+    // Yalnız süreler saklanır, böylece eski ayarlar ve özel değerler korunur.
+    public void ApplyProfile(CacheProfile profile) => (CachingMs, LiveCachingMs) = profile switch
+    {
+        CacheProfile.LowLatency => (500, 1000),
+        CacheProfile.Balanced => (750, 1500),
+        CacheProfile.Stable => (1500, 3000),
+        _ => throw new ArgumentOutOfRangeException(nameof(profile)),
+    };
+
+    public int CachingMs { get; set; }
+    public int LiveCachingMs { get; set; }
     public string UserAgent { get; set; } = "VOC/1.0";
     public LiveFormat LiveFormat { get; set; } = LiveFormat.Ts;
     public int RefreshHours { get; set; } = 24;

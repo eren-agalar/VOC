@@ -64,7 +64,7 @@ public partial class LibraryList : UserControl
         var item = row.Item;
         if (item.Kind == MediaKind.Series)
         {
-            mw.RootNavigation.Navigate(typeof(SeriesPage));
+            mw.Navigate(typeof(SeriesPage));
             App.Services.GetRequiredService<SeriesPage>().Select(item);
             return;
         }

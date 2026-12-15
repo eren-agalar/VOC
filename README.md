@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <b>VLC'nin açtığı her şeyi açar, ama bugünün uygulaması gibi görünür.</b><br>
-  Yerel dosyalar, M3U listeleri ve Xtream hesapları tek, sade ve hızlı bir arayüzde.
+  <b>Windows için video oynatıcı ve IPTV istemcisi</b><br>
+  Yerel videoları, M3U listelerini ve Xtream hesaplarını tek uygulamada kullan.
 </p>
 
 <p align="center">
@@ -21,11 +21,25 @@
   </a>
 </p>
 
-<br>
+<p align="center">
+  <a href="CHANGELOG.md">1.0.5 sürümünde neler değişti?</a>
+</p>
 
 <p align="center">
   <img src="docs/images/player.png" alt="VOC oynatıcı ekranı" width="92%">
 </p>
+
+## Windows'tan video açma
+
+VOC'u simgesinden başlattığında bölümler üst menüde görünür. Windows'ta bir videoyu VOC ile açtığında pencere yalnızca videoyu gösterir. Bu görünüm, VOC zaten açıkken de çalışır. **Dosya aç** düğmesini kullandığında veya videoyu uygulamaya sürüklediğinde üst menü görünür kalır.
+
+<p align="center">
+  <img src="docs/images/video-only.png" alt="Windows'tan açılan örnek videoda menü ve kontroller gizli" width="76%">
+</p>
+
+- Fareyi hareket ettirdiğinde oynatma ve pencere düğmeleri belirir.
+- **Esc** veya sol üstteki geri oku oynatmayı kesmeden menüyü geri getirir.
+- **F** ya da videoya çift tıklama tam ekranı açar. Tam ekrandayken ilk **Esc** pencereye döndürür.
 
 ## ✨ Neden VOC?
 
@@ -77,11 +91,13 @@
 
 ## 🚀 Kurulum
 
-1. [Releases](https://github.com/eren-agalar/VOC/releases/latest) sayfasından **`VOC-Setup-<sürüm>.exe`** dosyasını indir.
+1. [En son sürüm](https://github.com/eren-agalar/VOC/releases/latest) sayfasından **`VOC-Setup-<sürüm>.exe`** dosyasını indir.
 2. Çalıştır ve adımları izle. .NET çalışma zamanı kurulumun içindedir, ayrıca bir şey kurman gerekmez.
 3. İstersen kurulumda VOC'u video ve müzik dosyalarının **"Birlikte aç"** listesine ekle (varsayılan oynatıcın değişmez).
 
-VOC her açılışta (ve açık kaldıkça 3 saatte bir) yeni sürüm olup olmadığına bakar. Yeni sürüm yayınlandığında güncelleme ekranı açılır, kurulum dosyası indirilip SHA-256 ile doğrulanır, kurulur ve VOC kendiliğinden yeniden başlar. Güncelleme zorunludur; internet yoksa VOC normal açılır.
+**Otomatik güncelleme** 1.0.1 ve sonraki sürümlerde kullanılabilir. 1.0.0 kullanıyorsan güncel paketi bir kez elle kur. VOC 1.0.5, açılışta arka planda ve ardından üç saatte bir yeni sürüm arar. Yeni sürüm bulunduğunda oynatma durur ve zorunlu güncelleme ekranı açılır. VOC indirdiği paketin boyutunu ve GitHub'ın sağladığı SHA-256 özetini denetler. Kurulum tamamlandığında yeniden açılır. İnternet bağlantısı olmadan yerel videoları oynatabilirsin.
+
+**Ayarlar → Ağ / IPTV** bölümünde film ve canlı yayın önbelleklerini birlikte ayarlayabilirsiniz. Düşük gecikme 500/1.000 ms, Dengeli 750/1.500 ms, Kararlı 1.500/3.000 ms kullanır. Yeni kurulumlar Dengeli ile başlar. Önceden kaydedilen süreler korunur. Bağlantı sık sık takılırsa Kararlı seçeneğini deneyin.
 
 > [!NOTE]
 > Kurulum dosyası dijital olarak imzalı olmadığından Windows SmartScreen ilk açılışta uyarı gösterebilir. **Ek bilgi → Yine de çalıştır** ile devam edebilirsin.
@@ -142,7 +158,7 @@ VOC her açılışta (ve açık kaldıkça 3 saatte bir) yeni sürüm olup olmad
 |:---:|---|:---:|---|
 | <kbd>Space</kbd> | Oynat / duraklat | <kbd>M</kbd> | Sessiz |
 | <kbd>←</kbd> <kbd>→</kbd> | 10 sn geri / ileri | <kbd>F</kbd> · çift tık | Tam ekran |
-| <kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd> | 60 sn geri / ileri | <kbd>Esc</kbd> | Tam ekrandan çık |
+| <kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd> | 60 sn geri / ileri | <kbd>Esc</kbd> | Tam ekrandan çık / üst menüyü göster |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Ses | <kbd>N</kbd> <kbd>P</kbd> | Sonraki / önceki (kanal) |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Dosya aç | <kbd>Ctrl</kbd>+<kbd>N</kbd> | Ağ adresi aç |
 
@@ -150,7 +166,7 @@ Hepsi **Ayarlar → Kısayollar**'dan değiştirilebilir.
 
 ## 🔐 Gizlilik
 
-- VOC hiçbir sunucuya veri göndermez; yalnızca senin eklediğin listelere bağlanır.
+- VOC güncellemeleri denetlemek için GitHub'a bağlanır. Çevrimiçi içerik açtığında ilgili yayın, liste, görsel ve program akışı sunucularına da istek gönderir.
 - Ayarlar, listeler ve önbellek `%AppData%\VOC` altında durur.
 - Xtream şifresi Windows hesabına bağlı olarak (DPAPI) şifrelenir. Yayın adresleri kimlik bilgisi içerdiğinden diske yazılmaz, oynatma anında üretilir.
 
@@ -169,7 +185,7 @@ dotnet test tests/VOC.Tests
 Kurulum dosyası (`dist\VOC-Setup-<sürüm>.exe`, .NET çalışma zamanı dahil):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File installer/build-installer.ps1 -Version 1.0.1
+powershell -ExecutionPolicy Bypass -File installer/build-installer.ps1 -Version 1.0.5
 ```
 </details>
 
@@ -196,6 +212,23 @@ python tools/fake_xtream.py tools/demo-assets/art.png
 
 Ardından VOC'ta Xtream listesi ekle: `http://127.0.0.1:8765`, kullanıcı `demo`, şifre `demo123`. Uygulama verisini ayrı tutmak için `VOC_DATA_DIR` ortam değişkenini kullanabilirsin.
 </details>
+
+## Video açılışını ölçme
+
+Windows'ta VOC kapalıyken PowerShell 7 ve FFmpeg ile aşağıdaki testleri çalıştırabilirsiniz. Test kendi profilini ve 1080p H.264 dosyasını oluşturur. Yalnız test sürecinin güncelleme isteğine yerel bir sunucudan gecikmeli hata döndürür. Ölçüm, işlem başlangıcından test renginin oynatıcıda görünmesine kadar sürer.
+
+~~~powershell
+./tools/Test-VideoStartup.ps1 -Exe ./dist/VOC-sc/VOC.exe -DelayMs 3000 -RequireEarlyFrame -Runs 5
+./tools/Test-VideoStartup.ps1 -Exe ./dist/VOC-sc/VOC.exe -NoUpdate -LivePreview
+~~~
+
+Videonun çevresindeki siyah şeritleri denetlemek için `./tools/Test-VideoMargins.ps1 -Exe ./dist/VOC-sc/VOC.exe` çalıştırın. Betik açılışta ve üç farklı pencere boyutunda video merkezini ve şeritleri doğrudan ekrandan ölçer. Pencereyi örtmeyin ve imleci video alanının dışında tutun. Açık tema için `-Light` ekleyin.
+
+Normal açılışı, Windows'tan ve uygulama içinden video açmayı, üst menüyü ve tam ekran geçişlerini sınamak için PowerShell'de `./tools/Test-WindowModes.ps1 -Exe ./dist/VOC-sc/VOC.exe` çalıştırın. Betik her senaryonun ekran görüntüsünü geçici test klasörüne kaydeder.
+
+Üst menüdeki düğmeleri ve Ayarlar içindeki bölüm geçişlerini gerçek fare girdisiyle sınamak için `./tools/Test-HeaderClicks.ps1 -Exe ./dist/VOC-sc/VOC.exe` çalıştırın. Test ayrı bir profil kullanır. Çalışırken fareyi hareket ettirmeyin. Dar pencereyi `-Compact`, büyütülmüş pencereyi `-Maximized` ve yerel video oynatımını `-Video "örnek.mp4"` ile deneyebilirsiniz.
+
+Sadece süreleri kaydetmek için VOC'u çalıştırmadan önce PowerShell'de `$env:VOC_TIMINGS = '1'` ayarlayın. `%AppData%\VOC\logs\playback.log` dosyasındaki süreler medya başlatma isteğinden itibaren milisaniye cinsindendir. İlk görüntü, LibVLC'nin gösterilen kare sayacından örneklenir. -1, ilgili olayın gözlenmediğini belirtir. Bu dosya medya adı veya URL içermez.
 
 ## 📄 Lisans
 

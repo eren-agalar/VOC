@@ -49,7 +49,7 @@ public class ReviewFixTests : IDisposable
         var o = svc.BuildLibVlcOptions();
         Assert.Contains("--freetype-color=16777215", o);
         Assert.Equal(80, svc.Current.Audio.DefaultVolume);
-        Assert.Equal(1500, svc.Current.Network.CachingMs);
+        Assert.Equal(750, svc.Current.Network.CachingMs);
     }
 
     // #13: bozuk dosya sessizce silinip üzerine yazılmamalı

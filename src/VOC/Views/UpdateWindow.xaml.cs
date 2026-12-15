@@ -8,7 +8,7 @@ using Wpf.Ui.Controls;
 namespace VOC.Views;
 
 /// <summary>
-/// Açılışta "denetleniyor" ekranı; yeni sürüm varsa zorunlu güncelleme ekranı.
+/// Yalnız yeni sürüm bulunduğunda gösterilen zorunlu güncelleme ekranı.
 /// Güncelleme varken pencere kapatılırsa uygulama da kapanır (güncellemeden kullanım yok).
 /// </summary>
 public partial class UpdateWindow : FluentWindow
@@ -27,14 +27,6 @@ public partial class UpdateWindow : FluentWindow
         if (Environment.GetEnvironmentVariable("VOC_TOPMOST") == "1") Topmost = true; // geliştirme ekran görüntüsü
     }
 
-    public void ShowChecking()
-    {
-        Heading.Text = "VOC açılıyor";
-        SubHeading.Text = "Güncellemeler denetleniyor…";
-        CheckingPanel.Visibility = Visibility.Visible;
-        UpdatePanel.Visibility = ErrorPanel.Visibility = Visibility.Collapsed;
-    }
-
     /// <summary>Zorunlu güncellemeyi başlatır: indirir, doğrular, kurulumu çalıştırır ve uygulamayı kapatır.</summary>
     public async void StartUpdate(UpdateInfo info)
     {
@@ -43,7 +35,7 @@ public partial class UpdateWindow : FluentWindow
         Heading.Text = $"Yeni sürüm: VOC {info.Version.ToString(3)}";
         SubHeading.Text = $"Kullandığın sürüm: {typeof(App).Assembly.GetName().Version?.ToString(3)}";
         NotesText.Text = CleanNotes(info.Notes);
-        CheckingPanel.Visibility = ErrorPanel.Visibility = Visibility.Collapsed;
+        ErrorPanel.Visibility = Visibility.Collapsed;
         UpdatePanel.Visibility = Visibility.Visible;
         Progress.Value = 0;
         PercentText.Text = "";

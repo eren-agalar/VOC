@@ -8,6 +8,8 @@ public sealed record PlayRequest(string Url, string Title, MediaKind Kind, strin
 {
     /// <summary>IPTV içeriğinden geldiyse kaynak öğe (son izlenenler/favori için).</summary>
     public MediaItem? Source { get; init; }
+    /// <summary>Videoyla birlikte seçilen yerel altyazılar. Görüntü alanı hazır olana kadar istekle tutulur.</summary>
+    public IReadOnlyList<string> Subtitles { get; init; } = [];
 }
 
 public sealed class PlayQueue
